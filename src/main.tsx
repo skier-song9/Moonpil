@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import Landing from "./Landing";
 import { lang, t } from "./i18n";
+import "./theme.css";
 import "./styles.css";
 
 // 캔버스는 무거우므로 보드 화면에서만 불러온다.
