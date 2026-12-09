@@ -18,6 +18,17 @@ const ko = {
   renameSave: "저장",
   renameTaken: "비어 있거나 이미 쓰는 이름입니다.",
   wholeBoard: "보드 전체",
+  connectAgent: "에이전트 연결",
+  connectSessionTitle: "이 보드를 에이전트 대화에 연결",
+  connectSessionHelp: "아래 문장을 에이전트 대화에 붙여넣거나 그대로 입력하세요. 코드는 10분 동안 유효합니다.",
+  connectSentence: "Pilgi 보드 {code}에 연결해줘",
+  connectThen: "연결한 뒤에는 \"#1에서 고칠 곳을 표시해줘\"처럼 #영역이름으로 말하면 됩니다.",
+  connectSetupTitle: "처음 한 번: 에이전트에 Pilgi 등록",
+  connectSetupHelp: "Claude Code를 쓰는 컴퓨터의 터미널에서 실행하세요.",
+  connectLoading: "코드를 만드는 중…",
+  connectFailed: "코드를 만들지 못했습니다. 연결을 확인하고 다시 열어 주세요.",
+  copy: "복사",
+  copied: "복사됨",
 };
 
 const en: typeof ko = {
@@ -40,6 +51,17 @@ const en: typeof ko = {
   renameSave: "Save",
   renameTaken: "That name is empty or already in use.",
   wholeBoard: "Whole board",
+  connectAgent: "Connect agent",
+  connectSessionTitle: "Connect this board to your agent chat",
+  connectSessionHelp: "Paste or type this sentence into your agent chat. The code is valid for 10 minutes.",
+  connectSentence: "Connect to Pilgi board {code}",
+  connectThen: "After that, refer to a region by #name, for example \"mark what to fix in #1\".",
+  connectSetupTitle: "First time only: add Pilgi to your agent",
+  connectSetupHelp: "Run this in a terminal on the computer where you use Claude Code.",
+  connectLoading: "Getting a code…",
+  connectFailed: "Could not get a code. Check your connection and open this panel again.",
+  copy: "Copy",
+  copied: "Copied",
 };
 
 export type Lang = "ko" | "en";

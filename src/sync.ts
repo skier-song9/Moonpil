@@ -1,4 +1,5 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { DrawReply, DrawRequest } from "./agentDraw";
 
 export type SyncStatus = "connecting" | "connected" | "offline";
 
@@ -6,16 +7,25 @@ interface Handlers {
   /** 서버에서 온 요소. 화면의 요소와 합쳐야 한다. */
   onRemote(elements: ExcalidrawElement[]): void;
   onStatus(status: SyncStatus): void;
+  /** 에이전트가 영역을 읽으려 한다. 지금 화면을 서버에 올린 뒤 끝난다. */
+  onSnapshotRequest(): Promise<void>;
+  /** 에이전트가 보낸 도형을 그린다. */
+  onDraw(request: DrawRequest): DrawReply;
 }
 
 type ServerMessage =
   | { type: "elements"; elements: ExcalidrawElement[] }
-  | { type: "ready" };
+  | { type: "ready" }
+  | { type: "snapshot-request"; id: string }
+  | ({ type: "draw" } & DrawRequest);
 
 const FLUSH_DELAY_MS = 300;
 const FLUSH_MAX_WAIT_MS = 2000;
 const MESSAGE_CHUNK_CHARS = 200_000;
 const RETRY_MAX_MS = 10_000;
+// 서버가 이 화면이 살아 있는지 알 수 있게 주기적으로 ping을 보낸다 (worker/board.ts의 VIEWER_SILENCE_MS).
+const PING_EVERY_MS = 15_000;
+const PONG_TIMEOUT_MS = 35_000;
 
 /**
  * 보드 화면과 서버를 웹소켓으로 잇는다.
@@ -28,6 +38,8 @@ export class BoardSync {
   private retries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private lastPong = 0;
   private pendingSince = 0;
   /** 서버가 알고 있는 요소별 version. 이것과 다른 요소만 보낸다. */
   private readonly serverVersions = new Map<string, number>();
@@ -41,18 +53,22 @@ export class BoardSync {
 
   start(getLocal: () => readonly ExcalidrawElement[]): void {
     this.getLocal = getLocal;
-    window.addEventListener("pagehide", this.flushNow);
+    window.addEventListener("pagehide", this.onPageHide);
+    window.addEventListener("pageshow", this.onPageShow);
     document.addEventListener("visibilitychange", this.onVisibility);
+    this.pingTimer = setInterval(this.ping, PING_EVERY_MS);
     this.connect();
   }
 
   stop(): void {
     this.stopped = true;
     this.flushNow();
-    window.removeEventListener("pagehide", this.flushNow);
+    window.removeEventListener("pagehide", this.onPageHide);
+    window.removeEventListener("pageshow", this.onPageShow);
     document.removeEventListener("visibilitychange", this.onVisibility);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     if (this.flushTimer) clearTimeout(this.flushTimer);
+    if (this.pingTimer) clearInterval(this.pingTimer);
     this.ws?.close();
     this.ws = null;
   }
@@ -81,8 +97,14 @@ export class BoardSync {
     // 새 연결에서는 서버가 전체를 다시 보내 준다.
     this.serverVersions.clear();
 
+    this.lastPong = Date.now();
+
     ws.onmessage = (event) => {
       if (ws !== this.ws || typeof event.data !== "string") return;
+      if (event.data === "pong") {
+        this.lastPong = Date.now();
+        return;
+      }
       let message: ServerMessage;
       try {
         message = JSON.parse(event.data);
@@ -101,6 +123,25 @@ export class BoardSync {
         // 끊겨 있는 동안 그린 것, 서버에 아직 없는 것을 모두 보낸다.
         this.pending.clear();
         this.localChanged(this.getLocal());
+      } else if (message.type === "snapshot-request") {
+        const { id } = message;
+        // 먼저 요소를 보내고, 영역 이미지를 올린 뒤에 끝났다고 알린다.
+        this.flushNow();
+        void this.handlers
+          .onSnapshotRequest()
+          .catch(() => undefined)
+          .then(() => this.sendMessage(ws, { type: "snapshot-done", id }));
+      } else if (message.type === "draw") {
+        let reply: DrawReply;
+        try {
+          reply = this.handlers.onDraw({ id: message.id, regionId: message.regionId, shapes: message.shapes });
+        } catch (error) {
+          reply = { error: String(error) };
+        }
+        // 그린 도형을 서버에 바로 반영한 뒤 답한다.
+        this.localChanged(this.getLocal());
+        this.flushNow();
+        this.sendMessage(ws, { type: "draw-done", id: message.id, ...reply });
       }
     };
 
@@ -118,6 +159,10 @@ export class BoardSync {
     ws.onerror = () => ws.close();
   }
 
+  private sendMessage(ws: WebSocket, message: unknown): void {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+  }
+
   // ---- 보내기 --------------------------------------------------------------
 
   private scheduleFlush(): void {
@@ -130,7 +175,37 @@ export class BoardSync {
   }
 
   private readonly onVisibility = (): void => {
-    if (document.visibilityState === "hidden") this.flushNow();
+    if (document.visibilityState === "hidden") {
+      this.flushNow();
+    } else {
+      // 잠들었다 깨어났으면 연결이 살아 있는지 바로 확인한다.
+      this.ping();
+    }
+  };
+
+  /** 화면을 떠날 때는 연결을 닫아서, 서버가 이 화면이 없다는 것을 바로 알게 한다. */
+  private readonly onPageHide = (): void => {
+    this.flushNow();
+    this.ws?.close();
+  };
+
+  /** 뒤로 가기로 돌아온 화면은 연결이 닫혀 있으므로 다시 잇는다. */
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted && !this.ws && !this.stopped) {
+      if (this.retryTimer) clearTimeout(this.retryTimer);
+      this.connect();
+    }
+  };
+
+  private readonly ping = (): void => {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (Date.now() - this.lastPong > PONG_TIMEOUT_MS) {
+      // 답이 끊겼다. 닫으면 onclose가 다시 연결한다.
+      ws.close();
+      return;
+    }
+    ws.send("ping");
   };
 
   private readonly flushNow = (): void => {

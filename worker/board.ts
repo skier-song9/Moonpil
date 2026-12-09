@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Env } from "./index";
+import type { Env } from "./env";
 import { json } from "./http";
 
 /** 보드에 저장하는 요소 하나. Excalidraw 요소를 그대로 담고, 병합에 쓰는 값만 꺼내 본다. */
@@ -10,11 +10,41 @@ interface StoredElement {
   [key: string]: unknown;
 }
 
-type ClientMessage = { type: "elements"; elements: unknown[] };
+type ClientMessage =
+  | { type: "elements"; elements: unknown[] }
+  | { type: "snapshot-done"; id: string }
+  | { type: "draw-done"; id: number; created?: unknown; error?: unknown };
 
 type ServerMessage =
   | { type: "elements"; elements: StoredElement[] }
-  | { type: "ready" };
+  | { type: "ready" }
+  /** 지금 화면의 영역을 바로 올려 달라는 요청. 끝나면 snapshot-done이 온다. */
+  | { type: "snapshot-request"; id: string }
+  /** 에이전트가 보낸 도형을 화면에 그려 달라는 요청. 끝나면 draw-done이 온다. */
+  | { type: "draw"; id: number; regionId: string; shapes: unknown[] };
+
+/** 에이전트가 영역을 읽은 결과. */
+export interface RegionRead extends RegionSnapshot {
+  updatedAt: number;
+  /** 지금 열려 있는 화면에서 방금 받아 온 내용이면 true. */
+  live: boolean;
+}
+
+export type DrawResult =
+  | { status: "region_not_found"; regions: RegionSummary[] }
+  /** 화면이 그렸다. */
+  | { status: "drawn"; region: string; created: Array<{ id: string; type: string }> }
+  /** 보드가 열려 있지 않거나 응답이 없어서 맡아 두었다. 다음에 열릴 때 그려진다. */
+  | { status: "queued"; region: string; reason: "board_not_open" | "no_reply" }
+  | { status: "failed"; region: string; error: string };
+
+// 열려 있는 화면에 영역을 새로 올려 달라고 한 뒤 기다리는 시간.
+const SNAPSHOT_WAIT_MS = 4_000;
+// 화면이 도형을 그렸다고 답할 때까지 기다리는 시간.
+const DRAW_WAIT_MS = 6_000;
+const MAX_PENDING_DRAWS = 100;
+// 화면은 15초마다 ping을 보낸다. 이만큼 조용하면 잠든 것으로 본다.
+const VIEWER_SILENCE_MS = 40_000;
 
 // 웹소켓 메시지 하나의 크기를 이 정도로 끊는다 (플랫폼 한도보다 충분히 작게).
 const MESSAGE_CHUNK_CHARS = 200_000;
@@ -73,10 +103,16 @@ export interface RegionSummary {
 export class Board extends DurableObject<Env> {
   private readonly sql: SqlStorage;
   private created: boolean | null = null;
+  /** 화면의 답을 기다리는 요청들. 답이 오면 풀린다. */
+  private readonly snapshotWaiters = new Map<string, () => void>();
+  private readonly drawWaiters = new Map<number, (reply: { created?: unknown; error?: unknown }) => void>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    // 화면이 주기적으로 보내는 "ping"에 이 객체를 깨우지 않고 "pong"으로 답한다.
+    // 마지막으로 답한 시각으로 그 화면이 살아 있는지 안다.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   // ---- 보드의 존재 ---------------------------------------------------------
@@ -116,9 +152,20 @@ export class Board extends DurableObject<Env> {
          updated_at INTEGER NOT NULL
        )`,
     );
+    this.sql.exec(
+      `CREATE TABLE IF NOT EXISTS pending_draws (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         region_id TEXT NOT NULL,
+         shapes TEXT NOT NULL,
+         created_at INTEGER NOT NULL
+       )`,
+    );
   }
 
-  private init(): void {
+  // ---- 다른 Worker 코드가 부르는 메서드 (HTTP로는 닿지 않는다) ------------------
+
+  /** 보드를 만든다. POST /api/boards만 부른다. */
+  create(): void {
     this.ensureSchema();
     this.sql.exec(
       "INSERT OR IGNORE INTO meta (key, value) VALUES ('createdAt', ?)",
@@ -127,15 +174,145 @@ export class Board extends DurableObject<Env> {
     this.created = true;
   }
 
+  isCreated(): boolean {
+    return this.exists();
+  }
+
+  /** 영역 목록. 화면이 열려 있으면 방금 만든 영역까지 들어오도록 먼저 새로 올리게 한다. */
+  async regionList(): Promise<RegionSummary[] | null> {
+    if (!this.exists()) return null;
+    await this.requestSnapshot();
+    return this.listRegions();
+  }
+
+  /**
+   * 에이전트가 영역을 읽는다. 화면이 열려 있으면 지금 내용을 새로 받아 오고,
+   * 닫혀 있으면 마지막으로 올라온 내용을 준다.
+   */
+  async regionRead(name: string): Promise<RegionRead | { notFound: true; regions: RegionSummary[] } | null> {
+    if (!this.exists()) return null;
+    const live = await this.requestSnapshot();
+    const id = this.findRegionId(name);
+    const region = id ? this.readRegion(id) : null;
+    if (!region) return { notFound: true, regions: this.listRegions() };
+    return { ...region, live };
+  }
+
+  /** 에이전트가 영역에 도형을 그린다. */
+  async draw(name: string, shapes: unknown[]): Promise<DrawResult | null> {
+    if (!this.exists()) return null;
+    await this.requestSnapshot();
+    const regionId = this.findRegionId(name);
+    const region = regionId ? this.readRegion(regionId) : null;
+    if (!regionId || !region) return { status: "region_not_found", regions: this.listRegions() };
+
+    const pending = this.sql.exec("SELECT COUNT(*) AS n FROM pending_draws").one().n as number;
+    if (pending >= MAX_PENDING_DRAWS) {
+      return { status: "failed", region: region.name, error: "too many drawings are waiting for the board to open" };
+    }
+    // 먼저 적어 두고 보낸다. 화면이 답하면 지운다. 답이 없으면 다음 연결 때 다시 보낸다.
+    const row = this.sql
+      .exec(
+        "INSERT INTO pending_draws (region_id, shapes, created_at) VALUES (?, ?, ?) RETURNING id",
+        regionId,
+        JSON.stringify(shapes),
+        Date.now(),
+      )
+      .one();
+    const id = row.id as number;
+
+    // 열려 있는 화면 모두에 보낸다. 도형의 id가 요청 번호로 정해지므로 겹쳐 그려지지 않는다.
+    const viewers = this.liveViewers();
+    if (viewers.length === 0) return { status: "queued", region: region.name, reason: "board_not_open" };
+
+    const reply = await new Promise<{ created?: unknown; error?: unknown } | null>((resolve) => {
+      const timer = setTimeout(() => {
+        this.drawWaiters.delete(id);
+        resolve(null);
+      }, DRAW_WAIT_MS);
+      this.drawWaiters.set(id, (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
+      for (const viewer of viewers) this.send(viewer, { type: "draw", id, regionId, shapes });
+    });
+    if (!reply) return { status: "queued", region: region.name, reason: "no_reply" };
+    if (typeof reply.error === "string") return { status: "failed", region: region.name, error: reply.error };
+    const created = Array.isArray(reply.created)
+      ? reply.created
+          .filter((item): item is { id: string; type: string } => typeof item?.id === "string" && typeof item?.type === "string")
+          .map((item) => ({ id: item.id, type: item.type }))
+      : [];
+    return { status: "drawn", region: region.name, created };
+  }
+
+  /**
+   * 살아 있는 화면의 소켓만 고른다. 기기가 잠들면 소켓은 열린 채로 답이 없으므로,
+   * 한동안 ping이 없던 소켓은 닫고 뺀다.
+   */
+  private liveViewers(): WebSocket[] {
+    const now = Date.now();
+    const live: WebSocket[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = ws.deserializeAttachment() as { connectedAt?: number } | null;
+      const lastPing = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      const lastSeen = Math.max(lastPing, attachment?.connectedAt ?? 0);
+      if (now - lastSeen > VIEWER_SILENCE_MS) {
+        try {
+          ws.close(1001, "no heartbeat");
+        } catch {
+          // 이미 닫혔다.
+        }
+        continue;
+      }
+      live.push(ws);
+    }
+    return live;
+  }
+
+  /** 열려 있는 화면에 영역을 지금 올려 달라고 한다. 제때 올라왔으면 true. */
+  private async requestSnapshot(): Promise<boolean> {
+    const viewers = this.liveViewers();
+    if (viewers.length === 0) return false;
+    const id = crypto.randomUUID();
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        this.snapshotWaiters.delete(id);
+        resolve(false);
+      }, SNAPSHOT_WAIT_MS);
+      this.snapshotWaiters.set(id, () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+      for (const viewer of viewers) this.send(viewer, { type: "snapshot-request", id });
+    });
+  }
+
+  /** `#설계 초안`, `설계  초안`, `ALL`, `전체` 같은 표기를 받아 영역 id를 찾는다. */
+  private findRegionId(name: string): string | null {
+    const key = normalizeRegionName(name);
+    if (key === "all" || key === "전체") return "all";
+    for (const row of this.sql.exec("SELECT id, name FROM regions")) {
+      if (normalizeRegionName(row.name as string) === key) return row.id as string;
+    }
+    return null;
+  }
+
+  private sendPendingDraws(ws: WebSocket): void {
+    for (const row of this.sql.exec("SELECT id, region_id, shapes FROM pending_draws ORDER BY id")) {
+      this.send(ws, {
+        type: "draw",
+        id: row.id as number,
+        regionId: row.region_id as string,
+        shapes: JSON.parse(row.shapes as string) as unknown[],
+      });
+    }
+  }
+
   // ---- 요청 처리 -----------------------------------------------------------
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
-
-    if (path === "/init" && request.method === "POST") {
-      this.init();
-      return json({ ok: true }, 201);
-    }
 
     if (!this.exists()) {
       return json({ error: "board_not_found" }, 404);
@@ -151,7 +328,10 @@ export class Board extends DurableObject<Env> {
       }
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ connectedAt: Date.now() });
       this.sendAllElements(pair[1]);
+      // 보드가 닫혀 있는 동안 에이전트가 맡긴 그림을 넘긴다.
+      this.sendPendingDraws(pair[1]);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
 
@@ -276,6 +456,14 @@ export class Board extends DurableObject<Env> {
       if (accepted.length > 0) {
         this.broadcastElements(accepted, ws);
       }
+    } else if (message?.type === "snapshot-done" && typeof message.id === "string") {
+      this.snapshotWaiters.get(message.id)?.();
+      this.snapshotWaiters.delete(message.id);
+    } else if (message?.type === "draw-done" && Number.isSafeInteger(message.id)) {
+      // 늦게 온 답이어도 지운다. 화면이 이미 그렸으므로 다시 보낼 필요가 없다.
+      this.sql.exec("DELETE FROM pending_draws WHERE id = ?", message.id);
+      this.drawWaiters.get(message.id)?.({ created: message.created, error: message.error });
+      this.drawWaiters.delete(message.id);
     }
   }
 
@@ -472,4 +660,9 @@ function base64ToBytes(base64: string): Uint8Array {
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
+}
+
+/** `#설계 초안`, ` 설계  초안 `을 같은 이름으로 본다. src/regions.ts의 것과 같아야 한다. */
+function normalizeRegionName(name: string): string {
+  return name.replace(/^#+/, "").trim().replace(/\s+/g, " ").toLowerCase();
 }

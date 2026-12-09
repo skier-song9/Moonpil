@@ -105,3 +105,29 @@ export function unexpectedErrors(pageErrors, alsoIgnore = []) {
   const ignore = ["unload is not allowed", ...alsoIgnore];
   return pageErrors.filter((text) => !ignore.some((part) => text.includes(part)));
 }
+
+// ---- MCP ---------------------------------------------------------------------
+
+let rpcId = 0;
+
+/** 에이전트가 하듯이 /mcp에 JSON-RPC 요청을 보낸다. */
+export async function mcp(method, params) {
+  const response = await fetch(`${BASE}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+  });
+  const body = await response.json();
+  if (body.error) throw new Error(`MCP 오류: ${JSON.stringify(body.error)}`);
+  return body.result;
+}
+
+/** 도구를 부르고, 글과 이미지를 나눠 돌려준다. */
+export async function callTool(name, args) {
+  const result = await mcp("tools/call", { name, arguments: args });
+  return {
+    isError: result.isError === true,
+    text: result.content.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
+    images: result.content.filter((part) => part.type === "image"),
+  };
+}

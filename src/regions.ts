@@ -77,6 +77,13 @@ function isBusy(appState: AppState): boolean {
   );
 }
 
+/** 보드 전체를 한 영역으로 볼 때의 왼쪽 위 좌표. 스냅샷과 에이전트의 그림이 같은 기준을 쓴다. */
+export function wholeBoardOrigin(elements: readonly ExcalidrawElement[]): [number, number] {
+  if (elements.length === 0) return [0, 0];
+  const [minX, minY] = getCommonBounds(elements);
+  return [minX - WHOLE_BOARD_PADDING, minY - WHOLE_BOARD_PADDING];
+}
+
 // ---- 영역 이름 ---------------------------------------------------------------
 
 /** `#설계 초안`, ` 설계  초안 `을 같은 이름으로 본다. */

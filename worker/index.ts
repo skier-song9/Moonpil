@@ -1,50 +1,27 @@
 import { Board } from "./board";
+import { Pair } from "./pair";
+import { BOARD_CODE_PATTERN, PAIR_TTL_MS, formatPairCode, newBoardCode, newPairCode } from "./codes";
+import { boardStub, pairStub, type Env } from "./env";
 import { json } from "./http";
+import { handleMcp } from "./mcp";
 
-export { Board };
-
-export interface Env {
-  BOARD: DurableObjectNamespace<Board>;
-  ASSETS: Fetcher;
-}
-
-// 헷갈리는 글자(0/o, 1/l/i)를 뺀 31자. 24자리면 약 119비트라 추측할 수 없다.
-const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const CODE_LENGTH = 24;
-export const BOARD_CODE_PATTERN = /^[a-hjkmnp-z2-9]{24}$/;
-
-function newBoardCode(): string {
-  let code = "";
-  while (code.length < CODE_LENGTH) {
-    const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-    for (const byte of bytes) {
-      // 31의 배수 구간(0~247)만 써서 글자마다 확률이 같게 한다.
-      if (byte < 248 && code.length < CODE_LENGTH) {
-        code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
-      }
-    }
-  }
-  return code;
-}
-
-function boardStub(env: Env, code: string) {
-  return env.BOARD.get(env.BOARD.idFromName(code));
-}
+export { Board, Pair };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    if (path === "/mcp") {
+      return handleMcp(request, env);
+    }
+
     if (path === "/api/boards") {
       if (request.method !== "POST") {
         return json({ error: "method_not_allowed" }, 405);
       }
       const code = newBoardCode();
-      const created = await boardStub(env, code).fetch("https://board/init", { method: "POST" });
-      if (!created.ok) {
-        return json({ error: "create_failed" }, 500);
-      }
+      await boardStub(env, code).create();
       return json({ code }, 201);
     }
 
@@ -55,12 +32,15 @@ export default {
       if (!BOARD_CODE_PATTERN.test(code)) {
         return json({ error: "board_not_found" }, 404);
       }
-      const inner = new URL(request.url);
-      inner.pathname = boardRoute[2] ?? "/";
-      // 보드는 /init으로만 만들어지고, /init은 위의 POST /api/boards만 부른다.
-      if (inner.pathname === "/init") {
-        return json({ error: "not_found" }, 404);
+      const rest = boardRoute[2] ?? "/";
+
+      if (rest === "/pair") {
+        if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+        return createPairCode(env, code);
       }
+
+      const inner = new URL(request.url);
+      inner.pathname = rest;
       return boardStub(env, code).fetch(new Request(inner, request));
     }
 
@@ -71,3 +51,18 @@ export default {
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
+
+/** 보드 화면에 보여 줄 짧은 연결 코드를 만든다. */
+async function createPairCode(env: Env, boardCode: string): Promise<Response> {
+  if (!(await boardStub(env, boardCode).isCreated())) {
+    return json({ error: "board_not_found" }, 404);
+  }
+  // 드물게 다른 보드가 쓰고 있는 코드가 나오면 다시 뽑는다.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pairCode = newPairCode();
+    if (await pairStub(env, pairCode).claim(boardCode, PAIR_TTL_MS)) {
+      return json({ code: formatPairCode(pairCode), expiresAt: Date.now() + PAIR_TTL_MS }, 201);
+    }
+  }
+  return json({ error: "pair_failed" }, 503);
+}

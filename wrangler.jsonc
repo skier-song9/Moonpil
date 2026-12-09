@@ -10,7 +10,13 @@
     "run_worker_first": ["/api/*", "/mcp"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "BOARD", "class_name": "Board" }]
+    "bindings": [
+      { "name": "BOARD", "class_name": "Board" },
+      { "name": "PAIR", "class_name": "Pair" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Board"] },
+    { "tag": "v2", "new_sqlite_classes": ["Pair"] }
+  ]
 }
