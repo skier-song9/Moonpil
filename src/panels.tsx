@@ -215,7 +215,7 @@ export function ConnectMenu({ code, open, onToggle }: { code: string; open: bool
           <p className="panel-help">{t("connectThen")}</p>
           <h2>{t("connectSetupTitle")}</h2>
           <p className="panel-help">{t("connectSetupHelp")}</p>
-          <CopyLine code value={`claude mcp add --transport http pilgi ${location.origin}/mcp`} />
+          <CopyLine code value={`claude mcp add --scope user --transport http pilgi ${location.origin}/mcp`} />
         </div>
       )}
     </div>

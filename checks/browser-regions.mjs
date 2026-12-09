@@ -148,6 +148,25 @@ await withBrowser(async (page, pageErrors) => {
   regions = await regionsByName(code);
   check("새로고침해도 영역 이름이 그대로다", regions.has("설계 초안") && regions.has("all") && regions.size === 2, [...regions.keys()].join(", "));
 
+  // 큰 영역: 화면을 50%로 줄이고 넓게 그리면 이미지의 긴 변이 1568픽셀로 줄어든다.
+  await page.mouse.click(1000, 740);
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.down("Meta");
+    await page.keyboard.press("Minus");
+    await page.keyboard.up("Meta");
+  }
+  await drag(page, "f", 240, 500, 1240, 780);
+  await page.keyboard.press("Escape");
+  await sleep(2500);
+  regions = await regionsByName(code);
+  const big = regions.get("1");
+  const bigDetail = big ? (await getJson(`/api/boards/${code}/regions/${big.id}`)).body : null;
+  check(
+    "큰 영역은 이미지의 긴 변을 1568픽셀로 줄여서 올린다",
+    bigDetail && bigDetail.width > 1900 && bigDetail.imageWidth === 1568 && bigDetail.imageHeight < bigDetail.height,
+    bigDetail ? `영역 ${bigDetail.width}x${bigDetail.height}, 이미지 ${bigDetail.imageWidth}x${bigDetail.imageHeight}` : "영역 없음",
+  );
+
   const unexpected = unexpectedErrors(pageErrors);
   check("브라우저 콘솔에 오류가 없다", unexpected.length === 0, unexpected.slice(0, 3).join(" | "));
 });

@@ -24,6 +24,8 @@ export function checker() {
         process.exit(1);
       }
       console.log("\n모두 통과");
+      // 열린 연결이 남아 있어도 여기서 끝낸다.
+      process.exit(0);
     },
   };
 }

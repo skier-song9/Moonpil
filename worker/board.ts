@@ -21,7 +21,17 @@ type ServerMessage =
   /** 지금 화면의 영역을 바로 올려 달라는 요청. 끝나면 snapshot-done이 온다. */
   | { type: "snapshot-request"; id: string }
   /** 에이전트가 보낸 도형을 화면에 그려 달라는 요청. 끝나면 draw-done이 온다. */
-  | { type: "draw"; id: number; regionId: string; shapes: unknown[] };
+  | ({ type: "draw"; id: number } & DrawRequestBody);
+
+/** 화면에 넘기는 그리기 요청. pending_draws에도 이 모양 그대로 적어 둔다. */
+interface DrawRequestBody {
+  regionId: string;
+  /** 보드 전체에 그릴 때만 있다. 좌표 (0, 0)이 캔버스의 어디인지. */
+  origin: { x: number; y: number } | null;
+  shapes: unknown[];
+}
+
+const WHOLE_BOARD_ID = "all";
 
 /** 에이전트가 영역을 읽은 결과. */
 export interface RegionRead extends RegionSnapshot {
@@ -43,8 +53,10 @@ const SNAPSHOT_WAIT_MS = 4_000;
 // 화면이 도형을 그렸다고 답할 때까지 기다리는 시간.
 const DRAW_WAIT_MS = 6_000;
 const MAX_PENDING_DRAWS = 100;
-// 화면은 15초마다 ping을 보낸다. 이만큼 조용하면 잠든 것으로 본다.
-const VIEWER_SILENCE_MS = 40_000;
+// 화면은 15초마다 ping을 보내지만, 브라우저는 가려진 탭의 타이머를 1분에 한 번까지 늦춘다.
+// 그래서 넉넉히 기다린 뒤에야 죽은 소켓으로 보고 닫는다. 그 전에 잠든 화면은
+// 요청에 답이 없는 것으로 걸러진다 (SNAPSHOT_WAIT_MS, DRAW_WAIT_MS).
+const VIEWER_SILENCE_MS = 150_000;
 
 // 웹소켓 메시지 하나의 크기를 이 정도로 끊는다 (플랫폼 한도보다 충분히 작게).
 const MESSAGE_CHUNK_CHARS = 200_000;
@@ -195,6 +207,14 @@ export class Board extends DurableObject<Env> {
     const id = this.findRegionId(name);
     const region = id ? this.readRegion(id) : null;
     if (!region) return { notFound: true, regions: this.listRegions() };
+    if (id === WHOLE_BOARD_ID) {
+      // 보드 전체의 기준점은 내용이 늘면 움직인다. 에이전트가 본 이미지의 기준점을 적어 두고,
+      // 그 뒤의 그리기는 이 기준점으로 좌표를 푼다.
+      this.sql.exec(
+        "INSERT OR REPLACE INTO meta (key, value) VALUES ('allOrigin', ?)",
+        JSON.stringify({ x: region.x, y: region.y }),
+      );
+    }
     return { ...region, live };
   }
 
@@ -210,12 +230,19 @@ export class Board extends DurableObject<Env> {
     if (pending >= MAX_PENDING_DRAWS) {
       return { status: "failed", region: region.name, error: "too many drawings are waiting for the board to open" };
     }
+    // 보드 전체에 그릴 때는 에이전트가 마지막으로 읽은 이미지의 기준점을 쓴다.
+    let origin: { x: number; y: number } | null = null;
+    if (regionId === WHOLE_BOARD_ID) {
+      const remembered = this.sql.exec("SELECT value FROM meta WHERE key = 'allOrigin'").toArray()[0];
+      origin = remembered ? (JSON.parse(remembered.value as string) as { x: number; y: number }) : { x: region.x, y: region.y };
+    }
     // 먼저 적어 두고 보낸다. 화면이 답하면 지운다. 답이 없으면 다음 연결 때 다시 보낸다.
+    const request = { regionId, origin, shapes };
     const row = this.sql
       .exec(
         "INSERT INTO pending_draws (region_id, shapes, created_at) VALUES (?, ?, ?) RETURNING id",
         regionId,
-        JSON.stringify(shapes),
+        JSON.stringify(request),
         Date.now(),
       )
       .one();
@@ -234,7 +261,7 @@ export class Board extends DurableObject<Env> {
         clearTimeout(timer);
         resolve(value);
       });
-      for (const viewer of viewers) this.send(viewer, { type: "draw", id, regionId, shapes });
+      for (const viewer of viewers) this.send(viewer, { type: "draw", id, ...request });
     });
     if (!reply) return { status: "queued", region: region.name, reason: "no_reply" };
     if (typeof reply.error === "string") return { status: "failed", region: region.name, error: reply.error };
@@ -247,8 +274,8 @@ export class Board extends DurableObject<Env> {
   }
 
   /**
-   * 살아 있는 화면의 소켓만 고른다. 기기가 잠들면 소켓은 열린 채로 답이 없으므로,
-   * 한동안 ping이 없던 소켓은 닫고 뺀다.
+   * 살아 있을 수 있는 화면의 소켓만 고른다. 기기가 잠들면 소켓은 열린 채로 답이 없으므로,
+   * 오랫동안 ping이 없던 소켓은 닫고 뺀다.
    */
   private liveViewers(): WebSocket[] {
     const now = Date.now();
@@ -291,7 +318,7 @@ export class Board extends DurableObject<Env> {
   /** `#설계 초안`, `설계  초안`, `ALL`, `전체` 같은 표기를 받아 영역 id를 찾는다. */
   private findRegionId(name: string): string | null {
     const key = normalizeRegionName(name);
-    if (key === "all" || key === "전체") return "all";
+    if (key === "all" || key === "전체") return WHOLE_BOARD_ID;
     for (const row of this.sql.exec("SELECT id, name FROM regions")) {
       if (normalizeRegionName(row.name as string) === key) return row.id as string;
     }
@@ -299,13 +326,9 @@ export class Board extends DurableObject<Env> {
   }
 
   private sendPendingDraws(ws: WebSocket): void {
-    for (const row of this.sql.exec("SELECT id, region_id, shapes FROM pending_draws ORDER BY id")) {
-      this.send(ws, {
-        type: "draw",
-        id: row.id as number,
-        regionId: row.region_id as string,
-        shapes: JSON.parse(row.shapes as string) as unknown[],
-      });
+    for (const row of this.sql.exec("SELECT id, shapes FROM pending_draws ORDER BY id")) {
+      const request = JSON.parse(row.shapes as string) as DrawRequestBody;
+      this.send(ws, { type: "draw", id: row.id as number, ...request });
     }
   }
 

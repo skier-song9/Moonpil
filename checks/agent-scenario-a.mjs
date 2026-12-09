@@ -119,6 +119,22 @@ await withBrowser(async (page, pageErrors) => {
   check("다시 읽으면 에이전트가 그린 도형이 목록에 있다", reread.text.includes("type=ellipse") && reread.text.includes("여기를 고치세요"));
   if (shotDir) writeFileSync(join(shotDir, "agent-a-reread.png"), Buffer.from(reread.images[0].data, "base64"));
 
+  // 보드 전체(#all)에 그릴 때: 첫 그림이 보드의 범위를 넓혀도, 다시 읽지 않은 두 번째 그림은
+  // 에이전트가 본 이미지의 좌표 그대로 놓여야 한다.
+  const whole = await callTool("read_region", { board, region: "all" });
+  check("보드 전체를 읽을 수 있다", !whole.isError && whole.images.length === 1 && whole.text.includes("Region #all"));
+  await callTool("draw_shapes", { board, region: "all", shapes: [{ type: "rectangle", x: -300, y: -200, width: 50, height: 50, color: "blue" }] });
+  await callTool("draw_shapes", { board, region: "all", shapes: [{ type: "rectangle", x: -100, y: -200, width: 50, height: 50, color: "green" }] });
+  await sleep(500);
+  elements = (await serverElements(code)).filter((element) => !element.isDeleted);
+  const blue = elements.find((element) => element.type === "rectangle" && element.strokeColor === "#1971c2");
+  const green = elements.find((element) => element.type === "rectangle" && element.strokeColor === "#2f9e44" && element.width === 50);
+  check(
+    "보드 전체에 연달아 그려도 좌표의 기준이 흔들리지 않는다",
+    blue && green && Math.abs(green.x - blue.x - 200) < 1 && Math.abs(green.y - blue.y) < 1,
+    blue && green ? `간격 ${Math.round(green.x - blue.x)}, ${Math.round(green.y - blue.y)}` : "도형 없음",
+  );
+
   // ---- 보드 화면이 닫혀 있을 때 ----
 
   await page.goto("about:blank");
@@ -146,7 +162,7 @@ await withBrowser(async (page, pageErrors) => {
   elements = (await serverElements(code)).filter((element) => !element.isDeleted);
   check(
     "새로고침해도 같은 그림이 두 번 그려지지 않는다",
-    elements.filter((element) => element.id.startsWith("pilgi-")).length === 6,
+    elements.filter((element) => element.id.startsWith("pilgi-")).length === 8,
     `${elements.filter((element) => element.id.startsWith("pilgi-")).length}개`,
   );
   if (shotDir) await page.screenshot({ path: join(shotDir, "agent-a-final.png") });

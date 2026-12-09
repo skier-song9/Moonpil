@@ -20,10 +20,10 @@ npm run dev
 
 ## 에이전트 연결 (Claude Code)
 
-처음 한 번, 에이전트에 Pilgi를 등록한다. 로컬 서버를 쓸 때의 주소다.
+처음 한 번, 에이전트에 Pilgi를 등록한다. 로컬 서버를 쓸 때의 주소다. `--scope user`를 붙여야 어느 프로젝트 폴더에서 연 대화에서도 쓸 수 있다.
 
 ```
-claude mcp add --transport http pilgi http://127.0.0.1:8788/mcp
+claude mcp add --scope user --transport http pilgi http://127.0.0.1:8788/mcp
 ```
 
 그다음부터는 보드 화면의 "에이전트 연결"을 눌러 나오는 문장을 새 Claude Code 대화에 붙여넣거나 입력한다. 연결한 뒤에는 `#1에서 고칠 곳을 빨간 원으로 표시해줘`처럼 `#영역이름`으로 말한다.

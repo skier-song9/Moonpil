@@ -25,7 +25,8 @@ const MESSAGE_CHUNK_CHARS = 200_000;
 const RETRY_MAX_MS = 10_000;
 // 서버가 이 화면이 살아 있는지 알 수 있게 주기적으로 ping을 보낸다 (worker/board.ts의 VIEWER_SILENCE_MS).
 const PING_EVERY_MS = 15_000;
-const PONG_TIMEOUT_MS = 35_000;
+// ping을 보내고 이만큼 지나도 답이 없으면 연결이 죽은 것으로 본다.
+const PONG_GRACE_MS = 10_000;
 
 /**
  * 보드 화면과 서버를 웹소켓으로 잇는다.
@@ -40,6 +41,7 @@ export class BoardSync {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private lastPong = 0;
+  private lastPing = 0;
   private pendingSince = 0;
   /** 서버가 알고 있는 요소별 version. 이것과 다른 요소만 보낸다. */
   private readonly serverVersions = new Map<string, number>();
@@ -98,6 +100,7 @@ export class BoardSync {
     this.serverVersions.clear();
 
     this.lastPong = Date.now();
+    this.lastPing = 0;
 
     ws.onmessage = (event) => {
       if (ws !== this.ws || typeof event.data !== "string") return;
@@ -134,7 +137,12 @@ export class BoardSync {
       } else if (message.type === "draw") {
         let reply: DrawReply;
         try {
-          reply = this.handlers.onDraw({ id: message.id, regionId: message.regionId, shapes: message.shapes });
+          reply = this.handlers.onDraw({
+            id: message.id,
+            regionId: message.regionId,
+            origin: message.origin ?? null,
+            shapes: message.shapes,
+          });
         } catch (error) {
           reply = { error: String(error) };
         }
@@ -200,11 +208,15 @@ export class BoardSync {
   private readonly ping = (): void => {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    if (Date.now() - this.lastPong > PONG_TIMEOUT_MS) {
-      // 답이 끊겼다. 닫으면 onclose가 다시 연결한다.
+    const now = Date.now();
+    // 지난번 ping에 답이 없었는지 본다. 브라우저가 가려진 탭의 타이머를 늦춰도
+    // "보낸 ping에 답이 왔는가"는 달라지지 않으므로 오판하지 않는다.
+    if (this.lastPing > this.lastPong && now - this.lastPing > PONG_GRACE_MS) {
+      // 닫으면 onclose가 다시 연결한다.
       ws.close();
       return;
     }
+    this.lastPing = now;
     ws.send("ping");
   };
 

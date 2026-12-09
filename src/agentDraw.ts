@@ -22,6 +22,8 @@ export interface AgentShape {
 export interface DrawRequest {
   id: number;
   regionId: string;
+  /** 보드 전체에 그릴 때만 있다. 에이전트가 본 이미지에서 좌표 (0, 0)이 캔버스의 어디였는지. */
+  origin: { x: number; y: number } | null;
   shapes: AgentShape[];
 }
 
@@ -71,7 +73,7 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
   let originY: number;
   let frameId: string | null = null;
   if (request.regionId === WHOLE_BOARD_ID) {
-    [originX, originY] = wholeBoardOrigin(live);
+    [originX, originY] = request.origin ? [request.origin.x, request.origin.y] : wholeBoardOrigin(live);
   } else {
     const frame = live.find((element) => element.id === request.regionId && element.type === "frame");
     if (!frame) return { error: "that region no longer exists on the board" };
