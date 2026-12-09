@@ -1,0 +1,386 @@
+import {
+  CaptureUpdateAction,
+  elementsOverlappingBBox,
+  exportToBlob,
+  getCommonBounds,
+  hashElementsVersion,
+  newElementWith,
+} from "@excalidraw/excalidraw";
+import type {
+  ExcalidrawElement,
+  ExcalidrawFrameElement,
+  NonDeletedExcalidrawElement,
+} from "@excalidraw/excalidraw/element/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+/** 보드 전체를 가리키는 영역의 id. 이름은 서버가 "전체"와 "all"로 받아 준다. */
+export const WHOLE_BOARD_ID = "all";
+
+/** 에이전트에게 넘기는 요소 한 줄. 좌표는 영역의 왼쪽 위를 (0, 0)으로 한다. */
+export interface RegionElement {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text?: string;
+  color?: string;
+}
+
+export interface RegionSnapshot {
+  id: string;
+  name: string;
+  /** 캔버스 좌표계에서 영역의 위치와 크기. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  imageWidth: number;
+  imageHeight: number;
+  mimeType: string;
+  /** base64로 적은 이미지. */
+  image: string;
+  elements: RegionElement[];
+}
+
+export interface RegionInfo {
+  id: string;
+  name: string;
+}
+
+// 이미지의 긴 변. 이보다 큰 영역은 줄여서 보낸다.
+const MAX_IMAGE_SIDE = 1568;
+// 서버가 한 행에 담을 수 있는 크기에 맞춘 한도 (base64로 늘어나기 전의 바이트).
+const MAX_IMAGE_BYTES = 1_200_000;
+const WHOLE_BOARD_PADDING = 24;
+const SNAPSHOT_DELAY_MS = 1000;
+
+/** 지워지지 않은 영역(프레임)만 고른다. */
+function framesOf(elements: readonly ExcalidrawElement[]): ExcalidrawFrameElement[] {
+  return elements.filter((element) => element.type === "frame" && !element.isDeleted) as ExcalidrawFrameElement[];
+}
+
+function liveElements(api: ExcalidrawImperativeAPI): NonDeletedExcalidrawElement[] {
+  return api.getSceneElements() as NonDeletedExcalidrawElement[];
+}
+
+/** 사용자가 무언가를 그리거나 끌고 있는 중인가. 그동안에는 요소를 건드리지 않는다. */
+function isBusy(appState: AppState): boolean {
+  return Boolean(
+    appState.newElement ||
+      appState.multiElement ||
+      appState.selectedElementsAreBeingDragged ||
+      appState.isResizing ||
+      appState.isRotating ||
+      appState.editingFrame,
+  );
+}
+
+// ---- 영역 이름 ---------------------------------------------------------------
+
+/** `#설계 초안`, ` 설계  초안 `을 같은 이름으로 본다. */
+export function normalizeRegionName(name: string): string {
+  return name.replace(/^#+/, "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+const RESERVED_NAMES = new Set(["all", "전체"]);
+
+/**
+ * 이름이 없는 영역에 순번(1, 2, …)을 붙이고, 겹치거나 예약된 이름은 순번으로 바꾼다.
+ * 이름이 서로 달라야 에이전트가 `#이름`으로 하나를 가리킬 수 있다.
+ */
+export function ensureRegionNames(api: ExcalidrawImperativeAPI): void {
+  if (isBusy(api.getAppState())) return;
+  const elements = api.getSceneElementsIncludingDeleted();
+  const frames = framesOf(elements);
+  if (frames.length === 0) return;
+
+  const taken = new Set<string>();
+  const toRename: ExcalidrawFrameElement[] = [];
+  // 먼저 만들어진 영역이 이름을 지킨다. 요소 배열은 만든 순서대로다.
+  for (const frame of frames) {
+    const key = frame.name === null ? "" : normalizeRegionName(frame.name);
+    if (key === "" || taken.has(key) || RESERVED_NAMES.has(key)) {
+      toRename.push(frame);
+    } else {
+      taken.add(key);
+    }
+  }
+  if (toRename.length === 0) return;
+
+  const renamed = new Map<string, string>();
+  let next = 1;
+  for (const frame of toRename) {
+    while (taken.has(String(next))) next += 1;
+    renamed.set(frame.id, String(next));
+    taken.add(String(next));
+  }
+  api.updateScene({
+    elements: elements.map((element) =>
+      renamed.has(element.id)
+        ? newElementWith(element as unknown as ExcalidrawFrameElement, { name: renamed.get(element.id)! })
+        : element,
+    ),
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}
+
+/**
+ * 영역의 이름을 바꾼다. 비었거나 이미 쓰는 이름이면 바꾸지 않고 false를 돌려준다.
+ */
+export function renameRegion(api: ExcalidrawImperativeAPI, id: string, rawName: string): boolean {
+  const name = rawName.replace(/^#+/, "").trim().replace(/\s+/g, " ");
+  const key = normalizeRegionName(name);
+  if (key === "" || RESERVED_NAMES.has(key)) return false;
+  const elements = api.getSceneElementsIncludingDeleted();
+  const clash = framesOf(elements).some(
+    (frame) => frame.id !== id && frame.name !== null && normalizeRegionName(frame.name) === key,
+  );
+  if (clash) return false;
+  api.updateScene({
+    elements: elements.map((element) =>
+      element.id === id ? newElementWith(element as unknown as ExcalidrawFrameElement, { name }) : element,
+    ),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+  return true;
+}
+
+export function listRegions(api: ExcalidrawImperativeAPI): RegionInfo[] {
+  return framesOf(api.getSceneElements())
+    .map((frame) => ({ id: frame.id, name: frame.name ?? "" }))
+    .filter((region) => region.name !== "");
+}
+
+// ---- 영역 스냅샷 -------------------------------------------------------------
+
+function round(value: number): number {
+  return Math.round(value);
+}
+
+function describeElements(
+  elements: readonly NonDeletedExcalidrawElement[],
+  originX: number,
+  originY: number,
+): RegionElement[] {
+  return elements.map((element) => {
+    const described: RegionElement = {
+      id: element.id,
+      type: element.type,
+      x: round(element.x - originX),
+      y: round(element.y - originY),
+      width: round(element.width),
+      height: round(element.height),
+    };
+    if (element.type === "text") described.text = element.text;
+    if (element.type === "frame" && element.name) described.text = element.name;
+    if (element.strokeColor && element.strokeColor !== "#1e1e1e") described.color = element.strokeColor;
+    return described;
+  });
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+async function imageSize(blob: Blob): Promise<{ width: number; height: number }> {
+  const bitmap = await createImageBitmap(blob);
+  const size = { width: bitmap.width, height: bitmap.height };
+  bitmap.close();
+  return size;
+}
+
+interface RenderTarget {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  elements: NonDeletedExcalidrawElement[];
+  frame: ExcalidrawFrameElement | null;
+}
+
+/** 영역을 이미지로 그린다. 너무 크면 JPEG로, 그래도 크면 더 작게 다시 그린다. */
+async function render(api: ExcalidrawImperativeAPI, target: RenderTarget): Promise<{ blob: Blob; mimeType: string }> {
+  const appState = api.getAppState();
+  const attempts: Array<{ mimeType: string; side: number; quality?: number }> = [
+    { mimeType: "image/png", side: MAX_IMAGE_SIDE },
+    { mimeType: "image/jpeg", side: MAX_IMAGE_SIDE, quality: 0.85 },
+    { mimeType: "image/jpeg", side: 1024, quality: 0.8 },
+    { mimeType: "image/jpeg", side: 768, quality: 0.7 },
+  ];
+  let last: { blob: Blob; mimeType: string } | null = null;
+  for (const attempt of attempts) {
+    const blob = await exportToBlob({
+      elements: target.elements,
+      files: api.getFiles(),
+      exportingFrame: target.frame,
+      exportPadding: target.frame ? 0 : WHOLE_BOARD_PADDING,
+      mimeType: attempt.mimeType,
+      quality: attempt.quality,
+      appState: {
+        exportBackground: true,
+        exportWithDarkMode: false,
+        viewBackgroundColor: appState.viewBackgroundColor,
+      },
+      // 영역이 작으면 원래 크기 그대로(좌표 1 = 1픽셀), 크면 긴 변에 맞춰 줄인다.
+      getDimensions: (width: number, height: number) => {
+        const scale = Math.min(1, attempt.side / Math.max(width, height));
+        return { width: Math.round(width * scale), height: Math.round(height * scale), scale };
+      },
+    });
+    last = { blob, mimeType: attempt.mimeType };
+    if (blob.size <= MAX_IMAGE_BYTES) break;
+  }
+  return last!;
+}
+
+/**
+ * 영역이 바뀔 때마다 이미지와 요소 목록을 서버에 올려 둔다.
+ * 에이전트가 영역을 읽는 순간에 이 화면이 꺼져 있어도 되게 하기 위해서다.
+ */
+export class RegionSnapshots {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private running: Promise<void> | null = null;
+  private again = false;
+  /** 영역 id → 마지막으로 올린 내용의 지문. */
+  private readonly uploaded = new Map<string, string>();
+  private pruned = false;
+  private stopped = false;
+
+  constructor(
+    private readonly code: string,
+    private readonly api: ExcalidrawImperativeAPI,
+  ) {}
+
+  /** 화면이 바뀔 때마다 부른다. 잠깐 멈추면 그때 올린다. */
+  schedule(): void {
+    if (this.stopped) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.runNow(), SNAPSHOT_DELAY_MS);
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  /** 지금 바로 올린다. 이미 올리는 중이면 끝난 뒤 한 번 더 돈다. */
+  runNow(): Promise<void> {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = this.pass()
+      .catch((error) => console.warn("[pilgi] 영역을 올리지 못했다", error))
+      .finally(() => {
+        this.running = null;
+        if (this.again && !this.stopped) {
+          this.again = false;
+          void this.runNow();
+        }
+      });
+    return this.running;
+  }
+
+  private targets(): RenderTarget[] {
+    const elements = liveElements(this.api);
+    const targets: RenderTarget[] = [];
+    for (const frame of framesOf(elements)) {
+      if (!frame.name) continue;
+      const overlapping: NonDeletedExcalidrawElement[] = elementsOverlappingBBox({
+        elements,
+        bounds: frame,
+        type: "overlap",
+      });
+      const inside = overlapping.filter((element) => element.id !== frame.id && element.type !== "frame");
+      targets.push({
+        id: frame.id,
+        name: frame.name,
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        elements: inside,
+        frame,
+      });
+    }
+    if (elements.length > 0) {
+      const [minX, minY, maxX, maxY] = getCommonBounds(elements);
+      targets.push({
+        id: WHOLE_BOARD_ID,
+        name: WHOLE_BOARD_ID,
+        x: minX - WHOLE_BOARD_PADDING,
+        y: minY - WHOLE_BOARD_PADDING,
+        width: maxX - minX + WHOLE_BOARD_PADDING * 2,
+        height: maxY - minY + WHOLE_BOARD_PADDING * 2,
+        elements,
+        frame: null,
+      });
+    }
+    return targets;
+  }
+
+  private async pass(): Promise<void> {
+    const targets = this.targets();
+    for (const target of targets) {
+      const fingerprint = [
+        target.name,
+        round(target.x),
+        round(target.y),
+        round(target.width),
+        round(target.height),
+        hashElementsVersion(target.elements),
+      ].join(":");
+      if (this.uploaded.get(target.id) === fingerprint) continue;
+
+      const { blob, mimeType } = await render(this.api, target);
+      const size = await imageSize(blob);
+      const snapshot: RegionSnapshot = {
+        id: target.id,
+        name: target.name,
+        x: round(target.x),
+        y: round(target.y),
+        width: round(target.width),
+        height: round(target.height),
+        imageWidth: size.width,
+        imageHeight: size.height,
+        mimeType,
+        image: await blobToBase64(blob),
+        elements: describeElements(target.elements, target.x, target.y),
+      };
+      const response = await fetch(`/api/boards/${this.code}/regions/${encodeURIComponent(target.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(snapshot),
+      });
+      if (!response.ok) throw new Error(`영역 올리기 실패: ${response.status}`);
+      this.uploaded.set(target.id, fingerprint);
+    }
+
+    // 화면에 없는 영역은 서버에서도 지운다. 화면을 연 뒤 첫 번째에는 이전 화면이
+    // 남긴 것까지 정리하도록 항상 보낸다.
+    const present = targets.map((target) => target.id);
+    const gone = [...this.uploaded.keys()].filter((id) => !present.includes(id));
+    if (gone.length > 0 || !this.pruned) {
+      const response = await fetch(`/api/boards/${this.code}/regions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ present }),
+      });
+      if (!response.ok) throw new Error(`영역 정리 실패: ${response.status}`);
+      for (const id of gone) this.uploaded.delete(id);
+      this.pruned = true;
+    }
+  }
+}

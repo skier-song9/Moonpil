@@ -110,3 +110,170 @@ body,
 .sync-offline .sync-dot {
   background: #dc2626;
 }
+
+.region-menu {
+  position: relative;
+}
+
+.top-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #ececf4;
+  color: #1b1b1f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.top-button .count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.region-panel {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  width: 260px;
+  padding: 10px;
+  border: 1px solid #e4e4ea;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  text-align: left;
+}
+
+.region-panel ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.region-row {
+  display: flex;
+  align-items: center;
+}
+
+.region-name,
+.region-new {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #1b1b1f;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.region-edit {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #6b6b76;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.region-name:hover,
+.region-new:hover,
+.region-edit:hover {
+  background: #f1f1f5;
+}
+
+.region-rename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 10px;
+  font-size: 14px;
+}
+
+.region-rename input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #c9c9d1;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.region-rename button {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.region-error {
+  margin: 2px 10px 6px;
+  color: #c0262d;
+  font-size: 12px;
+}
+
+.region-new {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #1b1b1f;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.region-panel li button:hover,
+.region-new:hover {
+  background: #f1f1f5;
+}
+
+.region-new {
+  color: #4f46e5;
+  font-weight: 600;
+}
+
+.region-help {
+  margin: 8px 10px 4px;
+  color: #6b6b76;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.muted {
+  color: #8a8a94;
+}

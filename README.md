@@ -22,6 +22,10 @@ npm run dev
 ```
 npm run typecheck
 node checks/browser-smoke.mjs
+node checks/browser-regions.mjs
 ```
 
-`browser-smoke.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워 보드에 그리고 새로고침해 본다.
+`browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
+
+- `browser-smoke.mjs` 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
+- `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.

@@ -10,6 +10,14 @@ const ko = {
   statusConnecting: "연결 중",
   statusConnected: "저장됨",
   statusOffline: "연결 끊김 · 다시 연결하는 중",
+  regions: "영역",
+  newRegion: "새 영역 그리기",
+  noRegions: "아직 영역이 없습니다. 에이전트에게 보여 줄 부분을 영역으로 지정하세요.",
+  regionsHelp: "에이전트에게는 #이름으로 알려 줍니다.",
+  rename: "이름 바꾸기",
+  renameSave: "저장",
+  renameTaken: "비어 있거나 이미 쓰는 이름입니다.",
+  wholeBoard: "보드 전체",
 };
 
 const en: typeof ko = {
@@ -24,6 +32,14 @@ const en: typeof ko = {
   statusConnecting: "Connecting",
   statusConnected: "Saved",
   statusOffline: "Disconnected · reconnecting",
+  regions: "Regions",
+  newRegion: "Draw a new region",
+  noRegions: "No regions yet. Mark the part you want your agent to see as a region.",
+  regionsHelp: "Tell your agent the #name.",
+  rename: "Rename",
+  renameSave: "Save",
+  renameTaken: "That name is empty or already in use.",
+  wholeBoard: "Whole board",
 };
 
 export type Lang = "ko" | "en";
