@@ -34,6 +34,7 @@ claude mcp add --scope user --transport http pilgi http://127.0.0.1:8788/mcp
 npm run typecheck
 node checks/browser-smoke.mjs
 node checks/browser-regions.mjs
+node checks/browser-open.mjs
 node checks/agent-scenario-a.mjs
 ```
 
@@ -41,4 +42,5 @@ node checks/agent-scenario-a.mjs
 
 - `browser-smoke.mjs` 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
+- `browser-open.mjs` 메뉴의 "열기"로 이미지를 넣으면 서버에 저장되고 영역 이미지에 들어가는지, 저장한 보드 파일이 열리는지 본다.
 - `agent-scenario-a.mjs` 에이전트 자리에서 `/mcp`를 직접 불러, 보드 연결, 영역 읽기, 도형 그리기, 보드가 닫혀 있을 때의 동작을 본다.

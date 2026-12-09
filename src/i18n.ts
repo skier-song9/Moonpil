@@ -29,6 +29,11 @@ const ko = {
   connectFailed: "코드를 만들지 못했습니다. 연결을 확인하고 다시 열어 주세요.",
   copy: "복사",
   copied: "복사됨",
+  open: "열기",
+  openConfirm: "지금 보드의 내용이 불러온 파일의 내용으로 바뀝니다. 계속할까요?",
+  openUnsupported: "열 수 없는 파일입니다. 이미지나 보드를 저장한 파일(.excalidraw)을 골라 주세요.",
+  openImageFailed: "이미지를 넣지 못했습니다. 다른 형식(PNG, JPEG)으로 다시 해 주세요.",
+  tooManyImages: "이 보드에 넣을 수 있는 이미지 수를 넘었습니다. 이 이미지는 저장되지 않습니다.",
 };
 
 const en: typeof ko = {
@@ -62,6 +67,11 @@ const en: typeof ko = {
   connectFailed: "Could not get a code. Check your connection and open this panel again.",
   copy: "Copy",
   copied: "Copied",
+  open: "Open",
+  openConfirm: "The board's content will be replaced by the file you opened. Continue?",
+  openUnsupported: "This file can't be opened. Choose an image or a saved board file (.excalidraw).",
+  openImageFailed: "Could not add that image. Try another format (PNG, JPEG).",
+  tooManyImages: "This board has reached its image limit. This image will not be saved.",
 };
 
 export type Lang = "ko" | "en";

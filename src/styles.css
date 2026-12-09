@@ -352,3 +352,11 @@ body,
   font-weight: 600;
   cursor: pointer;
 }
+
+.file-input {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

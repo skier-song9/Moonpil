@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   CaptureUpdateAction,
   Excalidraw,
+  MainMenu,
   reconcileElements,
   restoreElements,
 } from "@excalidraw/excalidraw";
@@ -11,6 +12,7 @@ import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconc
 import { BoardSync, type SyncStatus } from "./sync";
 import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from "./regions";
 import { drawAgentShapes } from "./agentDraw";
+import { BoardFiles, openFile } from "./files";
 import { ConnectMenu, RegionMenu, SyncBadge } from "./panels";
 import { excalidrawLangCode, t } from "./i18n";
 
@@ -24,6 +26,8 @@ export default function BoardPage({ code }: { code: string }) {
   const [openMenu, setOpenMenu] = useState<"regions" | "connect" | null>(null);
   const syncRef = useRef<BoardSync | null>(null);
   const snapshotsRef = useRef<RegionSnapshots | null>(null);
+  const filesRef = useRef<BoardFiles | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   // 서버의 내용을 한 번 다 받은 뒤에만 영역을 올린다. 그 전의 빈 화면을 올리면 안 된다.
   const loadedRef = useRef(false);
   const regionsKeyRef = useRef("");
@@ -46,6 +50,7 @@ export default function BoardPage({ code }: { code: string }) {
   useEffect(() => {
     if (boardState !== "ok" || !api) return;
     const snapshots = new RegionSnapshots(code, api);
+    const files = new BoardFiles(code, api);
     const sync = new BoardSync(code, {
       onRemote: (remote) => {
         const merged = reconcileElements(
@@ -71,12 +76,15 @@ export default function BoardPage({ code }: { code: string }) {
     });
     syncRef.current = sync;
     snapshotsRef.current = snapshots;
+    filesRef.current = files;
     sync.start(() => api.getSceneElementsIncludingDeleted());
     return () => {
       syncRef.current = null;
       snapshotsRef.current = null;
+      filesRef.current = null;
       loadedRef.current = false;
       snapshots.stop();
+      files.stop();
       sync.stop();
     };
   }, [boardState, api, code]);
@@ -101,8 +109,9 @@ export default function BoardPage({ code }: { code: string }) {
       <Excalidraw
         excalidrawAPI={setApi}
         langCode={excalidrawLangCode}
-        onChange={(elements) => {
+        onChange={(elements, _appState, files) => {
           syncRef.current?.localChanged(elements);
+          filesRef.current?.sync(elements, files);
           if (!api) return;
           if (loadedRef.current) snapshotsRef.current?.schedule();
           // 이 콜백 안에서 바로 화면을 고치면 Excalidraw의 갱신과 겹치므로 한 박자 미룬다.
@@ -134,7 +143,43 @@ export default function BoardPage({ code }: { code: string }) {
             <SyncBadge status={status} />
           </>
         )}
+      >
+        <MainMenu>
+          {/* Excalidraw의 "열기"는 보드를 저장한 파일만 받는다. 일반 이미지도 받도록 바꿔 넣는다. */}
+          <MainMenu.Item icon={<OpenIcon />} onSelect={() => fileInputRef.current?.click()}>
+            {t("open")}
+          </MainMenu.Item>
+          <MainMenu.DefaultItems.Export />
+          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.SearchMenu />
+          <MainMenu.DefaultItems.Help />
+          <MainMenu.DefaultItems.ClearCanvas />
+          <MainMenu.Separator />
+          <MainMenu.DefaultItems.ToggleTheme />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+        </MainMenu>
+      </Excalidraw>
+      <input
+        ref={fileInputRef}
+        className="file-input"
+        type="file"
+        accept="image/*,.excalidraw,.json,application/json"
+        aria-label={t("open")}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // 같은 파일을 다시 고를 수 있게 비운다.
+          event.target.value = "";
+          if (file && api) void openFile(api, file);
+        }}
       />
     </div>
+  );
+}
+
+function OpenIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+      <path d="M2.5 6.5V15a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1H10L8.2 4.4a1 1 0 0 0-.76-.35H3.5a1 1 0 0 0-1 1v1.45Z" strokeLinejoin="round" />
+    </svg>
   );
 }

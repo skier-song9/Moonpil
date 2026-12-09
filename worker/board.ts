@@ -68,6 +68,18 @@ const MAX_SNAPSHOT_CHARS = 1_900_000;
 const MAX_IMAGE_CHARS = 1_700_000;
 const MAX_REGION_ELEMENTS = 5_000;
 const MAX_REGIONS = 200;
+// 보드에 놓인 이미지 파일 하나의 한도(data URL의 글자 수)와 개수.
+const MAX_FILE_CHARS = 1_900_000;
+const MAX_FILES = 60;
+const IMAGE_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+  "image/bmp",
+  "image/avif",
+]);
 
 /** 에이전트에게 넘기는 요소 한 줄. 좌표는 영역의 왼쪽 위를 (0, 0)으로 한다. */
 export interface RegionElement {
@@ -162,6 +174,14 @@ export class Board extends DurableObject<Env> {
          mime TEXT NOT NULL,
          image TEXT NOT NULL,
          updated_at INTEGER NOT NULL
+       )`,
+    );
+    this.sql.exec(
+      `CREATE TABLE IF NOT EXISTS files (
+         id TEXT PRIMARY KEY,
+         mime TEXT NOT NULL,
+         data TEXT NOT NULL,
+         created INTEGER NOT NULL
        )`,
     );
     this.sql.exec(
@@ -356,6 +376,41 @@ export class Board extends DurableObject<Env> {
       // 보드가 닫혀 있는 동안 에이전트가 맡긴 그림을 넘긴다.
       this.sendPendingDraws(pair[1]);
       return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+
+    const fileRoute = path.match(/^\/files\/([A-Za-z0-9_-]{1,100})$/);
+    if (fileRoute && request.method === "GET") {
+      const row = this.sql.exec("SELECT mime, data, created FROM files WHERE id = ?", fileRoute[1]).toArray()[0];
+      if (!row) return json({ error: "file_not_found" }, 404);
+      return json({ id: fileRoute[1], mimeType: row.mime, dataURL: row.data, created: row.created });
+    }
+    if (fileRoute && request.method === "PUT") {
+      const body = (await readJson(request, MAX_FILE_CHARS + 1_000)) as Record<string, unknown> | null;
+      const mimeType = body?.mimeType;
+      const dataURL = body?.dataURL;
+      if (
+        typeof mimeType !== "string" ||
+        !IMAGE_MIME_TYPES.has(mimeType) ||
+        typeof dataURL !== "string" ||
+        dataURL.length > MAX_FILE_CHARS ||
+        !dataURL.startsWith(`data:${mimeType}`)
+      ) {
+        return json({ error: "bad_request" }, 400);
+      }
+      const known = this.sql.exec("SELECT 1 FROM files WHERE id = ?", fileRoute[1]).toArray().length > 0;
+      if (!known) {
+        const count = this.sql.exec("SELECT COUNT(*) AS n FROM files").one().n as number;
+        if (count >= MAX_FILES) return json({ error: "too_many_files" }, 409);
+      }
+      const created = isFiniteNumber(body?.created) ? Math.round(body.created as number) : Date.now();
+      this.sql.exec(
+        "INSERT OR REPLACE INTO files (id, mime, data, created) VALUES (?, ?, ?, ?)",
+        fileRoute[1],
+        mimeType,
+        dataURL,
+        created,
+      );
+      return json({ ok: true });
     }
 
     if (path === "/regions" && request.method === "GET") {
