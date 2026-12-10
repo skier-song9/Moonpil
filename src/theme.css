@@ -190,3 +190,22 @@
 :root .excalidraw .PasteChartDialog .ChartPreview:hover {
   border-color: var(--select-highlight-color);
 }
+
+/*
+ * WebKit(Safari 27.0.1, macOS 27.0.1에서 확인)의 버그를 피한다.
+ *
+ * 증상: 숫자 단축키로 지금 도구보다 뒤에 있는 도구를 고르면 툴바에서 그 도구의 아이콘이 칠해지지 않는다.
+ * 원인: 같은 이름의 라디오 묶음에서 켜져 있던 것을 스크립트로 끄고(checked = false) 곧바로 다른 것을
+ *       켜면(checked = true), WebKit이 `:checked + 형제` 규칙의 스타일을 다시 계산하지 않는다.
+ *       React가 뒤쪽 도구로 바꿀 때 바로 이 순서로 한다(앞쪽 도구로 갈 때는 켜기만 해서 괜찮다).
+ *       Excalidraw의 툴바가 그 규칙으로 아이콘을 칠한다. 라디오의 checked 값 자체는 맞고, 그림만 옛것으로 남는다.
+ * 우회: 같은 라디오의 :checked를 `:has()`로 보는 규칙이 있으면 WebKit이 제대로 다시 계산한다.
+ *       그래서 아무 일도 하지 않는 그런 규칙을 둔다. (`:indeterminate`나 `~` 형제 규칙으로는 안 된다.)
+ *
+ * 열 줄짜리 화면으로 다시 볼 수 있다: 같은 name의 라디오 셋을 각각 label로 감싸고 `input:checked + div { background: red }`,
+ * 그리고 `a.checked = false; b.checked = true`. WebKit이 고쳐지면 이 규칙을 지운다.
+ * 실제 화면의 확인은 checks/webkit-toolbar.swift.
+ */
+.excalidraw .ToolIcon:has(> .ToolIcon_type_radio:checked) {
+  --pilgi-webkit-radio-restyle: 1;
+}
