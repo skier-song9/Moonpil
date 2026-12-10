@@ -174,7 +174,7 @@ const TOOLS: ToolDefinition[] = [
   {
     name: "draw_diagram",
     description:
-      "Draw a diagram from Mermaid text. The layout is automatic, and the result is ordinary shapes and arrows the user can edit. Flowcharts (graph TD / LR) and sequence diagrams become shapes. Other Mermaid diagram types (class, state, pie and so on) are placed as one picture, which cannot be edited piece by piece; for those, prefer draw_shapes. Color nodes with Mermaid `style` or `classDef` lines. Use draw_shapes instead when you need to choose positions yourself. Returns the ids of what was drawn and a picture of the region afterwards.",
+      "Draw a diagram from Mermaid text. The layout is automatic, and the result is ordinary shapes and arrows the user can edit. Flowcharts (graph TD / LR, with subgraphs), sequence, class, state and ER diagrams become shapes. Other Mermaid diagram types (pie, gantt, mindmap and so on) are placed as one picture, which cannot be edited piece by piece; for those, prefer draw_shapes. Color nodes with Mermaid `style` or `classDef` lines. Use draw_shapes instead when you need to choose positions yourself. Returns the ids of what was drawn and a picture of the region afterwards.",
     inputSchema: {
       type: "object",
       properties: {

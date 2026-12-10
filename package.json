@@ -26,5 +26,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "wrangler": "^4.172.1"
+  },
+  "overrides": {
+    "mermaid": "11.12.1"
   }
 }

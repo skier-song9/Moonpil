@@ -1,4 +1,5 @@
-import { getCommonBounds } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements, getCommonBounds } from "@excalidraw/excalidraw";
+import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { WHOLE_BOARD_ID, wholeBoardOrigin } from "./regions";
@@ -268,4 +269,78 @@ export function revealIfOffscreen(
     elements as ExcalidrawElement[],
     fits ? { animate: true } : { fitToViewport: true, viewportZoomFactor: 0.8, maxZoom: zoom, animate: true },
   );
+}
+
+// ---- 도형 안의 글자 ----
+// Excalidraw는 도형보다 긴 글자를 줄로 나눌 때, 한글·한자·가나는 아무 글자 사이에서나 끊는다.
+// 그래서 "토크나이저"가 "토 / 크나이저"처럼 낱말 가운데에서 끊긴다.
+// 여기서 낱말 사이에서만 끊어 미리 줄을 나누고, 낱말 하나가 도형보다 길면 도형을 그만큼 넓힌다.
+
+const isLine = (type: string) => type === "arrow" || type === "line";
+/** 도형 안에서(화살표라면 그 위에서) 글자 한 줄이 쓸 수 있는 너비 (Excalidraw가 쓰는 식과 같다). */
+const roomIn = (type: string, width: number, fontSize: number) =>
+  isLine(type)
+    ? Math.max(width * 0.7, fontSize * 11)
+    : type === "ellipse"
+      ? Math.round((width / 2) * Math.SQRT2) - 10
+      : type === "diamond"
+        ? Math.round(width / 2) - 10
+        : width - 10;
+/** 그 너비의 줄이 들어가려면 도형이 얼마나 넓어야 하는가. */
+const widthFor = (type: string, room: number) =>
+  type === "ellipse" ? Math.ceil(((room + 10) / Math.SQRT2) * 2) + 2 : type === "diamond" ? 2 * (room + 10) + 2 : room + 10;
+
+const lineWidths = new Map<string, number>();
+function lineWidth(text: string, fontSize: number, fontFamily?: number): number {
+  const key = `${fontFamily ?? ""}/${fontSize}/${text}`;
+  let width = lineWidths.get(key);
+  if (width === undefined) {
+    const [element] = convertToExcalidrawElements([
+      { type: "text", x: 0, y: 0, text, fontSize, ...(fontFamily ? { fontFamily } : {}) } as ExcalidrawElementSkeleton,
+    ]);
+    width = element?.width ?? text.length * fontSize;
+    if (lineWidths.size > 2000) lineWidths.clear();
+    lineWidths.set(key, width);
+  }
+  return width;
+}
+
+/**
+ * 도형 안에 쓸 글자를 낱말 사이에서 줄로 나눈다.
+ * 돌려주는 text는 줄을 나눈 글자, width는 그 글자가 들어가는 도형의 너비다 (받은 것보다 좁아지지는 않는다).
+ * 화살표와 선은 넓히지 않고 줄만 나눈다. 그때 width는 선이 가로로 차지하는 너비다.
+ */
+export function fitLabel(
+  type: string,
+  width: number,
+  content: string,
+  fontSize: number,
+  fontFamily?: number,
+): { text: string; width: number } {
+  if ((!(width > 0) && !isLine(type)) || content.trim() === "") return { text: content, width };
+  const measure = (text: string) => lineWidth(text, fontSize, fontFamily);
+  const paragraphs = content.split("\n").map((paragraph) => paragraph.split(" ").filter((word) => word !== ""));
+  const widest = Math.max(0, ...paragraphs.flat().map(measure));
+  let room = roomIn(type, width, fontSize);
+  let fitted = width;
+  if (widest + 1 > room && !isLine(type)) {
+    room = Math.ceil(widest) + 2;
+    fitted = Math.max(width, widthFor(type, room));
+    room = roomIn(type, fitted, fontSize);
+  }
+  const lines: string[] = [];
+  for (const words of paragraphs) {
+    let line = "";
+    for (const word of words) {
+      const longer = line === "" ? word : `${line} ${word}`;
+      if (line !== "" && measure(longer) + 1 > room) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = longer;
+      }
+    }
+    lines.push(line);
+  }
+  return { text: lines.join("\n"), width: fitted };
 }

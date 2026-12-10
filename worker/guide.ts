@@ -18,7 +18,7 @@ The user asks you to point at, circle, correct or comment on something they drew
 
 Pick the tool:
 
-- \`draw_diagram\` takes Mermaid and lays the diagram out for you. Use it for a flowchart or a sequence diagram when automatic layout is good enough. Other Mermaid types (class, state, pie) arrive as one picture that cannot be edited piece by piece, so draw those with draw_shapes. Color nodes with Mermaid's own \`style A fill:#a5d8ff,stroke:#1971c2\` or \`classDef\` lines.
+- \`draw_diagram\` takes Mermaid and lays the diagram out for you. Use it for a flowchart, sequence, class, state or ER diagram when automatic layout is good enough. Other Mermaid types (pie, gantt, mindmap) arrive as one picture that cannot be edited piece by piece, so draw those with draw_shapes. Color nodes with Mermaid's own \`style A fill:#a5d8ff,stroke:#1971c2\` or \`classDef\` lines.
 - \`draw_shapes\` puts each shape where you say. Use it when position, grouping or color carries meaning, or when the drawing has to fit around what the user already drew.
 
 Both produce ordinary shapes that the user can move and edit afterwards.
@@ -30,7 +30,7 @@ Plan on a grid before writing any shape: decide the x of each column and the y o
 - Boxes: at least 160 x 70. Give boxes of the same kind the same size.
 - Gaps: at least 80 between two boxes joined by an arrow, 140 if the arrow has a label, 40 between unrelated things.
 - Text: fontSize 20 in boxes, 28 for a title, 16 for side notes. Never below 16.
-- Text width: one line is about (characters x fontSize x 0.55) wide for Latin text and (characters x fontSize) for Korean, Chinese or Japanese. A box grows when its label does not fit, which can push it into its neighbor, so size boxes for their text.
+- Text width: one line is about (characters x fontSize x 0.55) wide for Latin text and (characters x fontSize) for Korean, Chinese or Japanese. A label that is too long for its box is broken into lines between words, and the box grows taller. If a single word is wider than the box, the box is widened around its center. Either can push it into a neighbor, so size boxes for their text.
 - Put a title with {"type":"text","anchor":"center","x":<center of the diagram>, ...}. With \`anchor\` you do not need to estimate the width.
 - Stay inside the region: x from 0 to its width, y from 0 to its height. Anything outside is still drawn, but it lies outside the region. If the drawing cannot fit, say so and offer to use #all or a larger region.
 - Do not cover the user's work. Draw in empty space.

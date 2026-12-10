@@ -86,6 +86,8 @@ await withBrowser(async (page, pageErrors) => {
   const kinds = [
     ["시퀀스", "sequenceDiagram\n  participant U as 사용자\n  participant S as 서버\n  U->>S: 요청\n  S-->>U: 응답"],
     ["클래스", "classDiagram\n  class Animal {\n    +String name\n    +eat()\n  }\n  class Dog\n  Animal <|-- Dog"],
+    ["묶음이 있는 순서도", "graph TD\n  A[로그인 요청] --> B{비밀번호가 맞는가}\n  B -->|예| C[토큰 발급]\n  subgraph 인증 서버\n    B\n    C\n  end"],
+    ["상태", "stateDiagram-v2\n  [*] --> 대기\n  대기 --> 처리: 요청\n  처리 --> [*]"],
     ["원 그래프(도형으로 못 바꾸는 종류)", "pie title 비율\n  \"A\" : 60\n  \"B\" : 40"],
   ];
   for (const [label, definition] of kinds) {
@@ -95,6 +97,7 @@ await withBrowser(async (page, pageErrors) => {
     const added = now.slice(countBefore);
     const summary = [...new Set(added.map((e) => e.type))].sort().join(",");
     check(`${label} 다이어그램이 그려진다`, !result.isError && now.length > countBefore, result.isError ? result.text.slice(0, 120) : `요소 ${now.length - countBefore}개: ${summary}`);
+    if (!label.startsWith("원 그래프")) check(`${label} 다이어그램이 고칠 수 있는 도형이 된다`, !summary.includes("image") && added.length > 2, summary);
     if (summary === "image") {
       check(`${label}: 그림 한 장으로 들어갔다고 알려 준다`, result.text.includes("placed as one picture"));
     }
@@ -106,7 +109,7 @@ await withBrowser(async (page, pageErrors) => {
     const response = await fetch(`${BASE}/api/boards/${board}/files/${picture.fileId}`);
     if (response.ok) stored++;
   }
-  check("그림으로 들어간 다이어그램의 파일이 서버에 저장된다", pictures.length === 0 || stored === pictures.length, `그림 ${pictures.length}장, 저장 ${stored}장`);
+  check("그림으로 들어간 다이어그램의 파일이 서버에 저장된다", pictures.length === 1 && stored === 1, `그림 ${pictures.length}장, 저장 ${stored}장`);
   elements = await alive(board);
 
   // 같은 내용을 한 번 더 그리면 겹치지 않고 아래에 놓인다.
@@ -250,6 +253,26 @@ await withBrowser(async (page, pageErrors) => {
   check("새로고침해도 그린 것이 그대로다", afterReload.length === countBefore, `${countBefore} → ${afterReload.length}`);
 
   // 변환기는 도형으로 못 바꾸는 다이어그램을 만나면 콘솔에 오류를 남기고 그림으로 넘긴다. 예상한 동작이다.
+  // ---- 도형 안의 글자가 낱말 가운데에서 끊기지 않는다 ----
+  const everything = await alive(board);
+  const hostOf = (label) => everything.find((host) => host.id === label.containerId);
+  const allLabels = everything.filter((e) => e.type === "text" && e.containerId);
+  const brokenAny = allLabels.filter((label) => label.text.replace(/\n/g, " ") !== label.originalText.replace(/\n/g, " "));
+  check("화살표 위의 글자도 낱말 사이에서만 줄이 나뉜다", brokenAny.length === 0, brokenAny.map((label) => JSON.stringify(label.text)).slice(0, 3).join(", "));
+  const labels = allLabels.filter((label) => !["arrow", "line"].includes(hostOf(label)?.type));
+  const broken = labels.filter((label) => label.text.replace(/\n/g, " ") !== label.originalText.replace(/\n/g, " "));
+  check(
+    "도형 안의 글자는 낱말 사이에서만 줄이 나뉜다 (한글이 낱말 가운데에서 끊기지 않는다)",
+    labels.length >= 8 && broken.length === 0,
+    `글자 ${labels.length}개 중 ${broken.length}개: ${broken.map((label) => JSON.stringify(label.text)).slice(0, 3).join(", ")}`,
+  );
+  const wide = labels.filter((label) => {
+    const host = everything.find((e) => e.id === label.containerId);
+    const room = host.type === "diamond" ? host.width / 2 - 10 : host.type === "ellipse" ? (host.width / 2) * Math.SQRT2 - 10 : host.width - 10;
+    return label.width > room + 1;
+  });
+  check("글자가 도형 밖으로 나가지 않는다", wide.length === 0, wide.map((label) => label.originalText).join(", "));
+
   const unexpected = unexpectedErrors(pageErrors, ["Error processing Mermaid diagram"]);
   check("브라우저 콘솔에 오류가 없다", unexpected.length === 0, unexpected.slice(0, 3).join(" | "));
 });

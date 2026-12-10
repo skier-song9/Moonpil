@@ -8,6 +8,7 @@ import {
   assignFrame,
   bindingTo,
   countOutside,
+  fitLabel,
   boxOf,
   connect,
   renameIds,
@@ -137,6 +138,8 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
 
   // ---- 1. 도형, 글자, 좌표로 준 선 ----
   const firstPass: ExcalidrawElementSkeleton[] = [];
+  /** 줄을 미리 나눈 글자의 원래 내용 (도형의 id로 찾는다). */
+  const wrapped = new Map<string, string>();
   shapes.forEach((shape, index) => {
     const base = baseProps(shape, index);
     if (shape.type === "text") {
@@ -197,6 +200,17 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
       width = shape.width ?? 0;
       height = shape.height ?? 0;
     }
+    // 글자는 낱말 사이에서만 줄을 나눈다. 낱말 하나가 안 들어가면 도형을 가운데를 지키며 넓힌다.
+    let label = labelOf(shape, base.strokeColor);
+    if (label.label) {
+      const fit = fitLabel(shape.type, width, label.label.text, label.label.fontSize);
+      x -= (fit.width - width) / 2;
+      width = fit.width;
+      if (fit.text !== label.label.text) {
+        wrapped.set(base.id, label.label.text);
+        label = { label: { ...label.label, text: fit.text } };
+      }
+    }
     firstPass.push({
       backgroundColor: "transparent",
       ...base,
@@ -205,7 +219,7 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
       y,
       width,
       height,
-      ...labelOf(shape, base.strokeColor),
+      ...label,
     } as ExcalidrawElementSkeleton);
   });
   if (problems.length > 0) return { error: problems.join("; ") };
@@ -219,6 +233,10 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
 
   // 가운데나 오른쪽 끝을 기준으로 준 글자는, 실제로 잰 너비만큼 옮긴다.
   created = created.map((element) => {
+    // 줄을 나눈 것은 보이는 글자뿐이다. 원래 내용은 그대로 둬서 사용자가 고칠 때 줄바꿈이 끼어들지 않게 한다.
+    if (element.type === "text" && element.containerId && wrapped.has(element.containerId)) {
+      return { ...element, originalText: wrapped.get(element.containerId) ?? element.originalText };
+    }
     if (element.type !== "text" || !element.id.startsWith(prefix)) return element;
     const anchor = shapes[Number(element.id.slice(prefix.length))]?.anchor;
     if (anchor === "center") return { ...element, x: element.x - element.width / 2 };
@@ -267,6 +285,14 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
     const start = fromElement ? ends.start : ([fromBox.x, fromBox.y] as [number, number]);
     const end = toElement ? ends.end : ([toBox.x, toBox.y] as [number, number]);
     const base = baseProps(shape, index);
+    let label = labelOf(shape, base.strokeColor);
+    if (label.label) {
+      const fit = fitLabel(shape.type, Math.abs(end[0] - start[0]), label.label.text, label.label.fontSize);
+      if (fit.text !== label.label.text) {
+        wrapped.set(base.id, label.label.text);
+        label = { label: { ...label.label, text: fit.text } };
+      }
+    }
     secondPass.push({
       ...base,
       type: shape.type,
@@ -276,7 +302,7 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
         [0, 0],
         [end[0] - start[0], end[1] - start[1]],
       ],
-      ...labelOf(shape, base.strokeColor),
+      ...label,
     } as unknown as ExcalidrawElementSkeleton);
     connectors.push({ index, fromId: fromElement?.id, toId: toElement?.id });
   });
@@ -289,7 +315,11 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
     } catch (error) {
       return { error: `could not build the arrows: ${String(error)}` };
     }
-    for (const line of lines) {
+    for (const built of lines) {
+      const line =
+        built.type === "text" && built.containerId && wrapped.has(built.containerId)
+          ? ({ ...built, originalText: wrapped.get(built.containerId) ?? built.originalText } as ExcalidrawElement)
+          : built;
       created.push(line);
       createdById.set(line.id, line);
     }

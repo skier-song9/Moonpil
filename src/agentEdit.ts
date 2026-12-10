@@ -6,6 +6,7 @@ import {
   boxOf,
   changed,
   connect,
+  fitLabel,
   resolveTarget,
   strokeColor,
   styleProps,
@@ -171,14 +172,16 @@ export function applyEdits(api: ExcalidrawImperativeAPI, request: DrawRequest): 
       const label = labelOf(host);
       const content = edit.text ?? label?.originalText ?? label?.text ?? "";
       const fontSize = edit.fontSize ?? label?.fontSize ?? 20;
+      // 글자는 낱말 사이에서만 줄을 나눈다. 낱말 하나가 안 들어가면 도형을 가운데를 지키며 넓힌다.
+      const fit = fitLabel(host.type, host.width, content, fontSize, label?.fontFamily);
       const skeleton = {
         type: host.type,
-        x: host.x,
+        x: host.x - (fit.width - host.width) / 2,
         y: host.y,
-        width: host.width,
+        width: fit.width,
         height: host.height,
         ...(isLinear(host) ? { points: host.points } : {}),
-        label: { text: content, fontSize, ...(label ? { fontFamily: label.fontFamily } : {}) },
+        label: { text: fit.text, fontSize, ...(label ? { fontFamily: label.fontFamily } : {}) },
       } as unknown as ExcalidrawElementSkeleton;
       const built = convertToExcalidrawElements([skeleton], { regenerateIds: true }) as ExcalidrawElement[];
       const builtHost = built.find((item) => !isText(item));
@@ -198,7 +201,7 @@ export function applyEdits(api: ExcalidrawImperativeAPI, request: DrawRequest): 
       }
       const measured = {
         text: builtLabel.text,
-        originalText: builtLabel.originalText,
+        originalText: content,
         x: builtLabel.x,
         y: builtLabel.y,
         width: builtLabel.width,
@@ -213,6 +216,7 @@ export function applyEdits(api: ExcalidrawImperativeAPI, request: DrawRequest): 
         if (!original.has(labelId)) {
           added.push({
             ...builtLabel,
+            originalText: content,
             id: labelId,
             containerId: host.id,
             frameId: host.frameId,
