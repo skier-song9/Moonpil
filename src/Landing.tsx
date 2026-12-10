@@ -21,6 +21,7 @@ export default function Landing() {
 
   return (
     <main className="landing">
+      <img className="logo" src="/logo.png" alt="" width={160} height={160} />
       <h1>Pilgi</h1>
       <p className="tagline">{t("tagline")}</p>
       <button className="button primary" onClick={createBoard} disabled={creating}>
