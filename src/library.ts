@@ -1,5 +1,6 @@
 import type { LibraryPersistenceAdapter } from "@excalidraw/excalidraw/data/library";
-import type { LibraryItems } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI, LibraryItems } from "@excalidraw/excalidraw/types";
+import defaultLibraries from "virtual:pilgi-libraries";
 
 // 라이브러리(자주 쓰는 도형 묶음)를 이 브라우저에 저장한다.
 // 보드가 아니라 기기에 딸린 것이다. 보드는 12시간 뒤 사라지지만 라이브러리는 남는다.
@@ -76,4 +77,50 @@ export function libraryReturnTarget(hash: string): string {
     code = null;
   }
   return code && /^[a-z0-9]+$/.test(code) ? `/b/${code}${hash}` : "/";
+}
+
+// ---- 처음부터 가지고 시작하는 묶음 ----
+// public/libraries의 묶음을 이 브라우저의 라이브러리에 한 번 넣는다.
+// 넣은 묶음은 적어 두고 다시 넣지 않는다. 사용자가 지운 도형이 다음에 열 때 되살아나지 않게 하기 위해서다.
+// 묶음 파일의 내용이 바뀌거나 새 묶음이 생기면 그것만 다시 넣는다 (이미 있는 도형은 겹쳐 들어가지 않는다).
+
+const DEFAULTS_KEY = "pilgi:defaultLibraries";
+let installing = false;
+
+function installedDefaults(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(DEFAULTS_KEY) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 아직 안 넣은 기본 묶음을 받아 라이브러리에 넣는다. 보드를 여는 일을 막지 않도록 뒤에서 하나씩 한다. */
+export async function installDefaultLibraries(api: ExcalidrawImperativeAPI): Promise<void> {
+  if (installing) return;
+  installing = true;
+  try {
+    const installed = installedDefaults();
+    const missing = defaultLibraries.filter((library) => !installed.includes(`${library.file}@${library.hash}`));
+    // 받는 것은 한꺼번에, 넣는 것은 목록의 순서대로 한다 (나중에 넣은 것이 패널의 위에 온다).
+    const downloads = missing.map((library) =>
+      fetch(`/libraries/${encodeURIComponent(library.file)}?v=${library.hash}`)
+        .then((response) => (response.ok ? response.blob() : null))
+        .catch(() => null),
+    );
+    for (const [index, library] of missing.entries()) {
+      try {
+        const blob = await downloads[index];
+        if (!blob) continue;
+        await api.updateLibrary({ libraryItems: blob, merge: true, defaultStatus: "published", openLibraryMenu: false });
+        installed.push(`${library.file}@${library.hash}`);
+        localStorage.setItem(DEFAULTS_KEY, JSON.stringify(installed));
+      } catch {
+        // 받지 못했거나 적어 두지 못했으면 다음에 보드를 열 때 다시 한다.
+      }
+    }
+  } finally {
+    installing = false;
+  }
 }

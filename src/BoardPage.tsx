@@ -14,7 +14,7 @@ import { BoardSync, type SyncStatus } from "./sync";
 import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from "./regions";
 import { drawAgentShapes } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
-import { LIBRARY_RETURN_PATH, libraryAdapter, rememberBoard } from "./library";
+import { LIBRARY_RETURN_PATH, installDefaultLibraries, libraryAdapter, rememberBoard } from "./library";
 import { ConnectMenu, RegionMenu, SyncBadge } from "./panels";
 import { excalidrawLangCode, t } from "./i18n";
 
@@ -35,6 +35,12 @@ export default function BoardPage({ code }: { code: string }) {
 
   // 라이브러리를 이 브라우저에 저장하고, 공개 라이브러리 사이트에서 "추가"를 눌러 돌아왔을 때 받아 넣는다.
   useHandleLibrary({ excalidrawAPI: api, adapter: libraryAdapter });
+  // 기본 묶음은 보드가 뜬 뒤에 받는다. 저장해 둔 라이브러리를 먼저 읽게 잠깐 기다린다.
+  useEffect(() => {
+    if (!api) return;
+    const timer = setTimeout(() => void installDefaultLibraries(api), 1500);
+    return () => clearTimeout(timer);
+  }, [api]);
   useEffect(() => {
     const remember = () => {
       if (!document.hidden) rememberBoard(code);

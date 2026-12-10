@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -57,8 +60,37 @@ function pilgiCanvasColors(): Plugin {
   };
 }
 
+/**
+ * 처음부터 가지고 시작하는 도형 묶음의 목록. public/libraries 폴더에 있는 .excalidrawlib 파일이 전부다.
+ * 파일을 넣거나 빼면 목록이 따라 바뀐다. 화면에서는 `virtual:pilgi-libraries`로 읽는다 (src/library.ts).
+ * hash는 파일 내용이 바뀌었는지 알아보는 데 쓴다.
+ * 큰 파일부터 적는다. 라이브러리 패널은 나중에 넣은 것을 위에 보여 주므로,
+ * 도형이 수백 개인 아이콘 묶음이 아래로 가고 작은 묶음이 위에 온다.
+ */
+function pilgiLibraries(): Plugin {
+  const id = "virtual:pilgi-libraries";
+  const folder = join(__dirname, "public", "libraries");
+  return {
+    name: "pilgi-libraries",
+    resolveId(source) {
+      return source === id ? `\0${id}` : null;
+    },
+    load(loaded) {
+      if (loaded !== `\0${id}`) return null;
+      const names = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".excalidrawlib")) : [];
+      const libraries = names
+        .map((file) => {
+          const content = readFileSync(join(folder, file));
+          return { file, size: content.length, hash: createHash("sha256").update(content).digest("hex").slice(0, 12) };
+        })
+        .sort((a, b) => b.size - a.size);
+      return `export default ${JSON.stringify(libraries)};`;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [pilgiCanvasColors(), react()],
+  plugins: [pilgiCanvasColors(), pilgiLibraries(), react()],
   define: {
     "process.env.IS_PREACT": JSON.stringify("false"),
   },

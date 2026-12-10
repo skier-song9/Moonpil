@@ -8,6 +8,7 @@
 - `worker/` 서버. Cloudflare Worker와, 보드마다 하나씩 뜨는 Durable Object.
 - `worker/mcp.ts` 에이전트가 쓰는 MCP 서버(`/mcp`). 도구는 `connect_board`, `list_regions`, `read_region`, `draw_shapes`.
 - `src/theme.css` 색. Pilgi의 초록 팔레트와, Excalidraw의 색을 그것으로 바꾸는 규칙. 설명은 `DESIGN.md`.
+- `public/libraries/` 처음부터 가지고 시작하는 도형 묶음(`.excalidrawlib`). 이 폴더에 파일을 넣거나 빼면 기본 묶음이 바뀐다. 넣는 일은 `src/library.ts`가 한다.
 - `checks/` 확인용 스크립트.
 
 Excalidraw는 `package.json`에 버전을 고정해 두었다(0.18.1). 빌드할 때 `vite.config.ts`가 Excalidraw 코드 안의 색 몇 곳을 바꾸는데, 버전을 올려서 그 자리가 달라지면 빌드가 멈추고 무엇이 달라졌는지 알려 준다.
@@ -48,6 +49,6 @@ node checks/agent-scenario-a.mjs
 - `browser-smoke.mjs` 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
 - `browser-open.mjs` 메뉴의 "열기"로 이미지를 넣으면 서버에 저장되고 영역 이미지에 들어가는지, 저장한 보드 파일이 열리는지 본다.
-- `browser-library.mjs` 공개 라이브러리 사이트에서 묶음을 추가하고 돌아오면 라이브러리에 들어가 남는지 본다. 이 확인만 바깥 사이트(libraries.excalidraw.com)에서 묶음 하나를 받아 온다.
+- `browser-library.mjs` 기본 묶음(`public/libraries`)이 처음부터 들어와 있는지, 공개 라이브러리 사이트에서 묶음을 추가하고 돌아오면 라이브러리에 들어가 남는지 본다. 이 확인만 바깥 사이트(libraries.excalidraw.com)에서 묶음 하나를 받아 온다.
 - `browser-theme.mjs` 밝은 테마와 어두운 테마에서 화면에 Excalidraw의 보라·파랑이 남아 있지 않은지 본다.
 - `agent-scenario-a.mjs` 에이전트 자리에서 `/mcp`를 직접 불러, 보드 연결, 영역 읽기, 도형 그리기, 보드가 닫혀 있을 때의 동작을 본다.
