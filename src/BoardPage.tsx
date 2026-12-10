@@ -5,6 +5,7 @@ import {
   MainMenu,
   reconcileElements,
   restoreElements,
+  useHandleLibrary,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -13,6 +14,7 @@ import { BoardSync, type SyncStatus } from "./sync";
 import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from "./regions";
 import { drawAgentShapes } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
+import { LIBRARY_RETURN_PATH, libraryAdapter, rememberBoard } from "./library";
 import { ConnectMenu, RegionMenu, SyncBadge } from "./panels";
 import { excalidrawLangCode, t } from "./i18n";
 
@@ -30,6 +32,21 @@ export default function BoardPage({ code }: { code: string }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // 서버의 내용을 한 번 다 받은 뒤에만 영역을 올린다. 그 전의 빈 화면을 올리면 안 된다.
   const loadedRef = useRef(false);
+
+  // 라이브러리를 이 브라우저에 저장하고, 공개 라이브러리 사이트에서 "추가"를 눌러 돌아왔을 때 받아 넣는다.
+  useHandleLibrary({ excalidrawAPI: api, adapter: libraryAdapter });
+  useEffect(() => {
+    const remember = () => {
+      if (!document.hidden) rememberBoard(code);
+    };
+    remember();
+    window.addEventListener("focus", remember);
+    document.addEventListener("visibilitychange", remember);
+    return () => {
+      window.removeEventListener("focus", remember);
+      document.removeEventListener("visibilitychange", remember);
+    };
+  }, [code]);
   const regionsKeyRef = useRef("");
 
   useEffect(() => {
@@ -108,6 +125,7 @@ export default function BoardPage({ code }: { code: string }) {
     <div className="board">
       <Excalidraw
         excalidrawAPI={setApi}
+        libraryReturnUrl={`${location.origin}${LIBRARY_RETURN_PATH}`}
         langCode={excalidrawLangCode}
         onChange={(elements, _appState, files) => {
           syncRef.current?.localChanged(elements);
