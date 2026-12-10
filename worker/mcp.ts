@@ -174,7 +174,7 @@ const TOOLS: ToolDefinition[] = [
   {
     name: "draw_diagram",
     description:
-      "Draw a diagram from Mermaid text. The layout is automatic, and the result is ordinary shapes and arrows the user can edit. Flowcharts (graph TD / LR), sequence diagrams and class diagrams become shapes; other Mermaid diagram types are placed as a single picture. Color nodes with Mermaid `style` or `classDef` lines. Use draw_shapes instead when you need to choose positions yourself. Returns the ids of what was drawn and a picture of the region afterwards.",
+      "Draw a diagram from Mermaid text. The layout is automatic, and the result is ordinary shapes and arrows the user can edit. Flowcharts (graph TD / LR) and sequence diagrams become shapes. Other Mermaid diagram types (class, state, pie and so on) are placed as one picture, which cannot be edited piece by piece; for those, prefer draw_shapes. Color nodes with Mermaid `style` or `classDef` lines. Use draw_shapes instead when you need to choose positions yourself. Returns the ids of what was drawn and a picture of the region afterwards.",
     inputSchema: {
       type: "object",
       properties: {
@@ -435,6 +435,17 @@ async function describeDraw(
         }
         if (result.created.some((item) => item.name)) {
           lines.push("The names were only for this call. From now on use the ids.");
+        }
+        if (what === "diagram" && result.created.length > 0 && result.created.every((item) => item.type === "image")) {
+          lines.push(
+            "This kind of Mermaid diagram could not be turned into shapes, so it was placed as one picture. You can move, resize or delete it, but not edit its parts. If the user needs to edit it, delete it and draw it with draw_shapes.",
+          );
+        }
+        if (result.outside > 0) {
+          // 영역에 안 들어간 것은 아래의 영역 이미지에 보이지 않는다. 모르고 지나가지 않게 알려 준다.
+          lines.push(
+            `${result.outside} of them did not fit inside #${result.region} and lie outside its border, so they are missing from the picture of #${result.region}. Read region "all" to see them, then move or resize them with edit_elements, or tell the user the region is too small.`,
+          );
         }
       }
       if (args.preview === false) return text(lines.join("\n"));

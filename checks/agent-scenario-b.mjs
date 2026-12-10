@@ -6,7 +6,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { callTool, checker, drag, openNewBoard, serverElements, sleep, unexpectedErrors, withBrowser } from "./lib.mjs";
+import { BASE, callTool, checker, drag, openNewBoard, serverElements, sleep, unexpectedErrors, withBrowser } from "./lib.mjs";
 
 const shotDir = process.argv[2];
 const { check, finish } = checker();
@@ -49,6 +49,65 @@ await withBrowser(async (page, pageErrors) => {
   check("Mermaid의 style로 준 색이 반영된다", elements.some((e) => e.type === "rectangle" && e.backgroundColor === "#a5d8ff"));
   check("그린 뒤의 모습을 이미지로 돌려준다", diagram.images.length === 1 && diagram.text.includes("This is the region now"));
   check("다이어그램의 요소 id가 다른 것과 겹치지 않게 붙는다", elements.every((e) => /^pilgi-\d+-d\d+$/.test(e.id)), elements[0]?.id);
+
+  // ---- Mermaid로 그린 것을 고친다 (시나리오 B-9: 에이전트가 자기 다이어그램을 수정한다) ----
+  const diagramRead = await callTool("read_region", { board, region: "all" });
+  const nodeLine = (label) => diagramRead.text.split("\n").find((lineText) => lineText.includes(`text="${label}"`)) ?? "";
+  const nodeId = (label) => nodeLine(label).match(/id=(\S+)/)?.[1];
+  const tokenizerId = nodeId("토크나이저");
+  const inputId = nodeId("입력 문장");
+  const outputId = nodeId("출력");
+  check("읽은 목록에서 다이어그램의 노드를 글자로 찾을 수 있다", Boolean(tokenizerId && inputId && outputId), nodeLine("토크나이저"));
+  check("다이어그램의 화살표가 무엇을 잇는지 목록에 나온다", diagramRead.text.includes(`from=${inputId} to=${tokenizerId}`));
+  const inputBefore = elements.find((e) => e.id === inputId);
+  const inputArrowBefore = elements.find((e) => e.type === "arrow" && e.startBinding?.elementId === inputId);
+  const [, inputX, inputY] = nodeLine("입력 문장").match(/ x=(-?\d+) y=(-?\d+)/) ?? [];
+  const diagramEdit = await callTool("edit_elements", {
+    board,
+    region: "all",
+    edits: [
+      { id: tokenizerId, text: "서브워드 토크나이저", fill: "green", color: "green" },
+      { id: inputId, y: Number(inputY) + 120 },
+      { id: outputId, delete: true },
+    ],
+  });
+  save("agent-b-1b-diagram-edited.png", diagramEdit);
+  elements = await alive(board);
+  const tokenizerLabel = elements.find((e) => e.type === "text" && e.containerId === tokenizerId);
+  const tokenizer = elements.find((e) => e.id === tokenizerId);
+  check("다이어그램 노드의 글자와 색을 바꿀 수 있다", !diagramEdit.isError && tokenizerLabel?.originalText === "서브워드 토크나이저" && tokenizer.backgroundColor === "#b2f2bb", diagramEdit.text.split("\n")[0]);
+  const inputAfter = elements.find((e) => e.id === inputId);
+  const inputArrowAfter = elements.find((e) => e.id === inputArrowBefore?.id);
+  check("다이어그램 노드를 옮기면 화살표가 따라온다", inputAfter && Math.abs(inputAfter.y - inputBefore.y - 120) < 1 && inputArrowAfter && inputArrowAfter.y > inputArrowBefore.y + 30, inputArrowAfter ? `노드 ${Math.round(inputAfter.y - inputBefore.y)}, 화살표 시작 ${Math.round(inputArrowAfter.y - inputArrowBefore.y)}` : "화살표 없음");
+  check("다이어그램 노드를 지울 수 있다", !elements.some((e) => e.id === outputId) && !elements.some((e) => e.containerId === outputId));
+  check("좌표를 그대로 써도 된다고 알려 준다 (보드 전체의 기준점이 움직이지 않는다)", Number(inputX) === Math.round(inputAfter.x - (inputBefore.x - Number(inputX))));
+
+  // ---- 순서도가 아닌 다이어그램 ----
+  const kinds = [
+    ["시퀀스", "sequenceDiagram\n  participant U as 사용자\n  participant S as 서버\n  U->>S: 요청\n  S-->>U: 응답"],
+    ["클래스", "classDiagram\n  class Animal {\n    +String name\n    +eat()\n  }\n  class Dog\n  Animal <|-- Dog"],
+    ["원 그래프(도형으로 못 바꾸는 종류)", "pie title 비율\n  \"A\" : 60\n  \"B\" : 40"],
+  ];
+  for (const [label, definition] of kinds) {
+    const countBefore = (await alive(board)).length;
+    const result = await callTool("draw_diagram", { board, region: "all", mermaid: definition, preview: false });
+    const now = await alive(board);
+    const added = now.slice(countBefore);
+    const summary = [...new Set(added.map((e) => e.type))].sort().join(",");
+    check(`${label} 다이어그램이 그려진다`, !result.isError && now.length > countBefore, result.isError ? result.text.slice(0, 120) : `요소 ${now.length - countBefore}개: ${summary}`);
+    if (summary === "image") {
+      check(`${label}: 그림 한 장으로 들어갔다고 알려 준다`, result.text.includes("placed as one picture"));
+    }
+  }
+  await sleep(2500);
+  const pictures = (await alive(board)).filter((e) => e.type === "image");
+  let stored = 0;
+  for (const picture of pictures) {
+    const response = await fetch(`${BASE}/api/boards/${board}/files/${picture.fileId}`);
+    if (response.ok) stored++;
+  }
+  check("그림으로 들어간 다이어그램의 파일이 서버에 저장된다", pictures.length === 0 || stored === pictures.length, `그림 ${pictures.length}장, 저장 ${stored}장`);
+  elements = await alive(board);
 
   // 같은 내용을 한 번 더 그리면 겹치지 않고 아래에 놓인다.
   const firstBottom = Math.max(...elements.map((e) => e.y + e.height));
@@ -125,8 +184,18 @@ await withBrowser(async (page, pageErrors) => {
   check("화살표가 도형의 가장자리에서 가장자리로 간다", firstArrow && Math.abs(firstArrow.x - (app.x + app.width + 6)) < 1.5 && Math.abs(tip - (auth.x - 6)) < 1.5, firstArrow ? `시작 ${Math.round(firstArrow.x - app.x - app.width)}, 끝 ${Math.round(auth.x - tip)}` : "");
   const dashed = arrows.find((e) => e.strokeStyle === "dashed");
   check("점선과 화살촉 모양이 들어간다", dashed?.endArrowhead === "triangle" && dashed.endBinding?.elementId === dbId);
-  const line = elements.find((e) => e.type === "line");
+  const line = elements.find((e) => e.type === "line" && e.frameId === frame.id);
   check("선에는 화살촉이 없고 굵기가 들어간다", line?.endArrowhead === null && line.strokeWidth === 4 && line.strokeColor === "#e03131");
+
+  // 영역에 다 안 들어가는 그림
+  const overflow = await callTool("draw_shapes", {
+    board,
+    region: regionName,
+    shapes: [{ type: "rectangle", x: Number(regionWidth) - 60, y: 280, width: 200, height: 200, color: "orange", text: "넘침" }],
+  });
+  check("영역 밖으로 넘친 도형이 있으면 그렇다고 알려 준다", !overflow.isError && overflow.text.includes("1 of them did not fit inside"), overflow.text.split("\n").slice(0, 3).join(" | ").slice(0, 200));
+  const overflowId = overflow.text.match(/id=(\S+) type=rectangle/)?.[1];
+  await callTool("edit_elements", { board, region: regionName, edits: [{ id: overflowId, delete: true }], preview: false });
 
   const unknownName = await callTool("draw_shapes", { board, region: regionName, shapes: [{ type: "arrow", from: appId, to: "nowhere" }] });
   check("없는 이름을 잇는 화살표는 거절한다", unknownName.isError && unknownName.text.includes("nowhere"), unknownName.text.slice(0, 100));
@@ -180,7 +249,8 @@ await withBrowser(async (page, pageErrors) => {
   const afterReload = await alive(board);
   check("새로고침해도 그린 것이 그대로다", afterReload.length === countBefore, `${countBefore} → ${afterReload.length}`);
 
-  const unexpected = unexpectedErrors(pageErrors);
+  // 변환기는 도형으로 못 바꾸는 다이어그램을 만나면 콘솔에 오류를 남기고 그림으로 넘긴다. 예상한 동작이다.
+  const unexpected = unexpectedErrors(pageErrors, ["Error processing Mermaid diagram"]);
   check("브라우저 콘솔에 오류가 없다", unexpected.length === 0, unexpected.slice(0, 3).join(" | "));
 });
 

@@ -20,6 +20,7 @@ interface DrawReply {
   created?: unknown;
   changed?: unknown;
   deleted?: unknown;
+  outside?: unknown;
   error?: unknown;
 }
 
@@ -65,6 +66,8 @@ export type DrawResult =
       created: Array<{ id: string; type: string; name?: string }>;
       changed: number;
       deleted: number;
+      /** 영역에 다 들어가지 않아 영역 밖에 놓인 요소의 수. */
+      outside: number;
     }
   /** 보드가 열려 있지 않거나 응답이 없어서 맡아 두었다. 다음에 열릴 때 그려진다. */
   | { status: "queued"; region: string; reason: "board_not_open" | "no_reply" }
@@ -341,7 +344,14 @@ export class Board extends DurableObject<Env> {
           .map((item) => ({ id: item.id, type: item.type, ...(typeof item.name === "string" ? { name: item.name } : {}) }))
       : [];
     const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
-    return { status: "drawn", region: region.name, created, changed: count(reply.changed), deleted: count(reply.deleted) };
+    return {
+      status: "drawn",
+      region: region.name,
+      created,
+      changed: count(reply.changed),
+      deleted: count(reply.deleted),
+      outside: count(reply.outside),
+    };
   }
 
   /**
@@ -596,6 +606,7 @@ export class Board extends DurableObject<Env> {
         created: message.created,
         changed: message.changed,
         deleted: message.deleted,
+        outside: message.outside,
         error: message.error,
       });
       this.drawWaiters.delete(message.id);

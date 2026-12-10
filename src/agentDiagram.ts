@@ -2,7 +2,7 @@ import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds } fro
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { assignFrame, renameIds, resolveTarget, revealIfOffscreen, type DrawReply } from "./agentCommon";
+import { assignFrame, countOutside, renameIds, resolveTarget, revealIfOffscreen, type DrawReply } from "./agentCommon";
 import type { DrawRequest } from "./agentDraw";
 
 const MARGIN = 24;
@@ -54,7 +54,7 @@ export async function drawDiagram(api: ExcalidrawImperativeAPI, request: DrawReq
   } else {
     const content = target.frame
       ? live.filter((element) => element.frameId === target.frame?.id)
-      : live.filter((element) => element.type !== "frame" || true);
+      : live;
     if (content.length === 0) {
       left = target.originX + MARGIN;
       top = target.originY + MARGIN;
@@ -85,5 +85,5 @@ export async function drawDiagram(api: ExcalidrawImperativeAPI, request: DrawReq
   const wasEmpty = live.length === 0;
   api.updateScene({ elements: [...all, ...finished], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
   revealIfOffscreen(api, finished, wasEmpty);
-  return { created: summarize(finished) };
+  return { created: summarize(finished), outside: countOutside(finished, target.frame) };
 }

@@ -10,7 +10,15 @@ export interface DrawReply {
   created?: Array<{ id: string; type: string; name?: string }>;
   changed?: number;
   deleted?: number;
+  /** 영역에 다 들어가지 않아 영역 밖에 놓인 요소의 수. */
+  outside?: number;
   error?: string;
+}
+
+/** 영역에 그리라고 했는데 영역 밖에 놓인 요소를 센다. 도형 안의 글자는 세지 않는다. */
+export function countOutside(finished: readonly ExcalidrawElement[], frame: ExcalidrawElement | null): number {
+  if (!frame) return 0;
+  return finished.filter((element) => element.frameId !== frame.id && !("containerId" in element && element.containerId)).length;
 }
 
 /** 요청이 가리키는 곳. 좌표 (0, 0)이 캔버스의 어디인지와, 요소를 넣을 영역(프레임). */

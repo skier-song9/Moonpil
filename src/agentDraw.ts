@@ -7,6 +7,7 @@ import {
   RED,
   assignFrame,
   bindingTo,
+  countOutside,
   boxOf,
   connect,
   renameIds,
@@ -354,5 +355,6 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
     created: finished
       .filter((element) => !extras.has(element.id))
       .map(({ id, type }) => ({ id, type, name: nameOf(id) })),
+    outside: countOutside(finished, target.frame),
   };
 }

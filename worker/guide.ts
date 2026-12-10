@@ -18,7 +18,7 @@ The user asks you to point at, circle, correct or comment on something they drew
 
 Pick the tool:
 
-- \`draw_diagram\` takes Mermaid and lays the diagram out for you. Use it for a flowchart, sequence diagram or class diagram when automatic layout is good enough. Color nodes with Mermaid's own \`style A fill:#a5d8ff,stroke:#1971c2\` or \`classDef\` lines.
+- \`draw_diagram\` takes Mermaid and lays the diagram out for you. Use it for a flowchart or a sequence diagram when automatic layout is good enough. Other Mermaid types (class, state, pie) arrive as one picture that cannot be edited piece by piece, so draw those with draw_shapes. Color nodes with Mermaid's own \`style A fill:#a5d8ff,stroke:#1971c2\` or \`classDef\` lines.
 - \`draw_shapes\` puts each shape where you say. Use it when position, grouping or color carries meaning, or when the drawing has to fit around what the user already drew.
 
 Both produce ordinary shapes that the user can move and edit afterwards.
