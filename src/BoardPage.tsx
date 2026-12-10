@@ -11,7 +11,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
 import { BoardSync, type SyncStatus } from "./sync";
 import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from "./regions";
-import { drawAgentShapes } from "./agentDraw";
+import { handleAgentRequest } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
 import { ConnectMenu, RegionMenu, SyncBadge } from "./panels";
 import { excalidrawLangCode, t } from "./i18n";
@@ -72,7 +72,7 @@ export default function BoardPage({ code }: { code: string }) {
         ensureRegionNames(api);
         return snapshots.runNow();
       },
-      onDraw: (request) => drawAgentShapes(api, request),
+      onDraw: (request) => handleAgentRequest(api, request),
     });
     syncRef.current = sync;
     snapshotsRef.current = snapshots;

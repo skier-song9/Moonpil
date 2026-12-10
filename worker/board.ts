@@ -13,7 +13,15 @@ interface StoredElement {
 type ClientMessage =
   | { type: "elements"; elements: unknown[] }
   | { type: "snapshot-done"; id: string }
-  | { type: "draw-done"; id: number; created?: unknown; error?: unknown };
+  | ({ type: "draw-done"; id: number } & DrawReply);
+
+/** 화면이 그리고 나서 돌려주는 답. */
+interface DrawReply {
+  created?: unknown;
+  changed?: unknown;
+  deleted?: unknown;
+  error?: unknown;
+}
 
 type ServerMessage =
   | { type: "elements"; elements: StoredElement[] }
@@ -24,12 +32,17 @@ type ServerMessage =
   | ({ type: "draw"; id: number } & DrawRequestBody);
 
 /** 화면에 넘기는 그리기 요청. pending_draws에도 이 모양 그대로 적어 둔다. */
-interface DrawRequestBody {
+type DrawRequestBody = AgentAction & {
   regionId: string;
   /** 보드 전체에 그릴 때만 있다. 좌표 (0, 0)이 캔버스의 어디인지. */
   origin: { x: number; y: number } | null;
-  shapes: unknown[];
-}
+};
+
+/** 에이전트가 보드에 시키는 일. 내용은 worker/shapes.ts가 검사해서 넘긴다. */
+export type AgentAction =
+  | { kind: "shapes"; shapes: unknown[] }
+  | { kind: "diagram"; mermaid: string; x?: number; y?: number }
+  | { kind: "edit"; edits: unknown[] };
 
 const WHOLE_BOARD_ID = "all";
 
@@ -38,12 +51,21 @@ export interface RegionRead extends RegionSnapshot {
   updatedAt: number;
   /** 지금 열려 있는 화면에서 방금 받아 온 내용이면 true. */
   live: boolean;
+  /** 이미지의 왼쪽 위가 좌표로 어디인지. 이름 붙은 영역은 늘 (0, 0)이고, 보드 전체만 달라질 수 있다. */
+  offsetX: number;
+  offsetY: number;
 }
 
 export type DrawResult =
   | { status: "region_not_found"; regions: RegionSummary[] }
   /** 화면이 그렸다. */
-  | { status: "drawn"; region: string; created: Array<{ id: string; type: string }> }
+  | {
+      status: "drawn";
+      region: string;
+      created: Array<{ id: string; type: string; name?: string }>;
+      changed: number;
+      deleted: number;
+    }
   /** 보드가 열려 있지 않거나 응답이 없어서 맡아 두었다. 다음에 열릴 때 그려진다. */
   | { status: "queued"; region: string; reason: "board_not_open" | "no_reply" }
   | { status: "failed"; region: string; error: string };
@@ -52,6 +74,8 @@ export type DrawResult =
 const SNAPSHOT_WAIT_MS = 4_000;
 // 화면이 도형을 그렸다고 답할 때까지 기다리는 시간.
 const DRAW_WAIT_MS = 6_000;
+// 다이어그램은 화면이 변환기를 처음 불러올 때 시간이 더 걸린다.
+const DIAGRAM_WAIT_MS = 15_000;
 const MAX_PENDING_DRAWS = 100;
 // 화면은 15초마다 ping을 보내지만, 브라우저는 가려진 탭의 타이머를 1분에 한 번까지 늦춘다.
 // 그래서 넉넉히 기다린 뒤에야 죽은 소켓으로 보고 닫는다. 그 전에 잠든 화면은
@@ -91,6 +115,12 @@ export interface RegionElement {
   height: number;
   text?: string;
   color?: string;
+  fill?: string;
+  strokeStyle?: string;
+  fontSize?: number;
+  from?: string;
+  to?: string;
+  agent?: boolean;
 }
 
 /** 화면이 올려 둔 영역 하나. 이미지를 뺀 부분이다. */
@@ -129,7 +159,7 @@ export class Board extends DurableObject<Env> {
   private created: boolean | null = null;
   /** 화면의 답을 기다리는 요청들. 답이 오면 풀린다. */
   private readonly snapshotWaiters = new Map<string, () => void>();
-  private readonly drawWaiters = new Map<number, (reply: { created?: unknown; error?: unknown }) => void>();
+  private readonly drawWaiters = new Map<number, (reply: DrawReply) => void>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -221,43 +251,60 @@ export class Board extends DurableObject<Env> {
    * 에이전트가 영역을 읽는다. 화면이 열려 있으면 지금 내용을 새로 받아 오고,
    * 닫혀 있으면 마지막으로 올라온 내용을 준다.
    */
-  async regionRead(name: string): Promise<RegionRead | { notFound: true; regions: RegionSummary[] } | null> {
+  async regionRead(
+    name: string,
+  ): Promise<RegionRead | { notFound: true; regions: RegionSummary[] } | { empty: true; live: boolean } | null> {
     if (!this.exists()) return null;
     const live = await this.requestSnapshot();
     const id = this.findRegionId(name);
     const region = id ? this.readRegion(id) : null;
+    // 보드에 아무것도 없으면 보드 전체의 이미지도 없다. 없는 영역과는 다르게 알려 준다.
+    if (!region && id === WHOLE_BOARD_ID) return { empty: true, live };
     if (!region) return { notFound: true, regions: this.listRegions() };
-    if (id === WHOLE_BOARD_ID) {
-      // 보드 전체의 기준점은 내용이 늘면 움직인다. 에이전트가 본 이미지의 기준점을 적어 두고,
-      // 그 뒤의 그리기는 이 기준점으로 좌표를 푼다.
-      this.sql.exec(
-        "INSERT OR REPLACE INTO meta (key, value) VALUES ('allOrigin', ?)",
-        JSON.stringify({ x: region.x, y: region.y }),
-      );
-    }
-    return { ...region, live };
+    if (id !== WHOLE_BOARD_ID) return { ...region, live, offsetX: 0, offsetY: 0 };
+    // 보드 전체를 감싸는 상자는 내용이 늘면 왼쪽 위로도 커진다. 그때마다 좌표의 기준이 바뀌면
+    // 에이전트가 앞서 쓰던 좌표가 틀어지므로, 기준점은 처음 정한 자리에 둔다.
+    // 대신 이미지의 왼쪽 위가 그 기준에서 어디인지를 함께 알려 준다.
+    const origin = this.wholeBoardOrigin(region);
+    const offsetX = Math.round(region.x - origin.x);
+    const offsetY = Math.round(region.y - origin.y);
+    return {
+      ...region,
+      elements: region.elements.map((element) => ({ ...element, x: element.x + offsetX, y: element.y + offsetY })),
+      live,
+      offsetX,
+      offsetY,
+    };
+  }
+
+  /** 보드 전체(#all)의 좌표 기준점. 처음 읽거나 그릴 때 정하고, 그 뒤로는 바꾸지 않는다. */
+  private wholeBoardOrigin(region: { x: number; y: number }): { x: number; y: number } {
+    const remembered = this.sql.exec("SELECT value FROM meta WHERE key = 'allOrigin'").toArray()[0];
+    if (remembered) return JSON.parse(remembered.value as string) as { x: number; y: number };
+    const origin = { x: region.x, y: region.y };
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('allOrigin', ?)", JSON.stringify(origin));
+    return origin;
   }
 
   /** 에이전트가 영역에 도형을 그린다. */
-  async draw(name: string, shapes: unknown[]): Promise<DrawResult | null> {
+  async draw(name: string, action: AgentAction): Promise<DrawResult | null> {
     if (!this.exists()) return null;
     await this.requestSnapshot();
     const regionId = this.findRegionId(name);
-    const region = regionId ? this.readRegion(regionId) : null;
+    // 빈 보드에는 보드 전체의 스냅샷이 없다. 그래도 그릴 수는 있어야 한다 (기준점은 캔버스의 (0, 0)).
+    const region =
+      (regionId ? this.readRegion(regionId) : null) ??
+      (regionId === WHOLE_BOARD_ID ? { name: "all", x: 0, y: 0 } : null);
     if (!regionId || !region) return { status: "region_not_found", regions: this.listRegions() };
 
     const pending = this.sql.exec("SELECT COUNT(*) AS n FROM pending_draws").one().n as number;
     if (pending >= MAX_PENDING_DRAWS) {
       return { status: "failed", region: region.name, error: "too many drawings are waiting for the board to open" };
     }
-    // 보드 전체에 그릴 때는 에이전트가 마지막으로 읽은 이미지의 기준점을 쓴다.
-    let origin: { x: number; y: number } | null = null;
-    if (regionId === WHOLE_BOARD_ID) {
-      const remembered = this.sql.exec("SELECT value FROM meta WHERE key = 'allOrigin'").toArray()[0];
-      origin = remembered ? (JSON.parse(remembered.value as string) as { x: number; y: number }) : { x: region.x, y: region.y };
-    }
+    // 보드 전체에 그릴 때는 고정해 둔 기준점을 쓴다.
+    const origin = regionId === WHOLE_BOARD_ID ? this.wholeBoardOrigin(region) : null;
     // 먼저 적어 두고 보낸다. 화면이 답하면 지운다. 답이 없으면 다음 연결 때 다시 보낸다.
-    const request = { regionId, origin, shapes };
+    const request: DrawRequestBody = { ...action, regionId, origin };
     const row = this.sql
       .exec(
         "INSERT INTO pending_draws (region_id, shapes, created_at) VALUES (?, ?, ?) RETURNING id",
@@ -272,11 +319,11 @@ export class Board extends DurableObject<Env> {
     const viewers = this.liveViewers();
     if (viewers.length === 0) return { status: "queued", region: region.name, reason: "board_not_open" };
 
-    const reply = await new Promise<{ created?: unknown; error?: unknown } | null>((resolve) => {
+    const reply = await new Promise<DrawReply | null>((resolve) => {
       const timer = setTimeout(() => {
         this.drawWaiters.delete(id);
         resolve(null);
-      }, DRAW_WAIT_MS);
+      }, action.kind === "diagram" ? DIAGRAM_WAIT_MS : DRAW_WAIT_MS);
       this.drawWaiters.set(id, (value) => {
         clearTimeout(timer);
         resolve(value);
@@ -287,10 +334,14 @@ export class Board extends DurableObject<Env> {
     if (typeof reply.error === "string") return { status: "failed", region: region.name, error: reply.error };
     const created = Array.isArray(reply.created)
       ? reply.created
-          .filter((item): item is { id: string; type: string } => typeof item?.id === "string" && typeof item?.type === "string")
-          .map((item) => ({ id: item.id, type: item.type }))
+          .filter(
+            (item): item is { id: string; type: string; name?: unknown } =>
+              typeof item?.id === "string" && typeof item?.type === "string",
+          )
+          .map((item) => ({ id: item.id, type: item.type, ...(typeof item.name === "string" ? { name: item.name } : {}) }))
       : [];
-    return { status: "drawn", region: region.name, created };
+    const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+    return { status: "drawn", region: region.name, created, changed: count(reply.changed), deleted: count(reply.deleted) };
   }
 
   /**
@@ -348,7 +399,8 @@ export class Board extends DurableObject<Env> {
   private sendPendingDraws(ws: WebSocket): void {
     for (const row of this.sql.exec("SELECT id, shapes FROM pending_draws ORDER BY id")) {
       const request = JSON.parse(row.shapes as string) as DrawRequestBody;
-      this.send(ws, { type: "draw", id: row.id as number, ...request });
+      // kind가 없는 것은 이 항목이 생기기 전에 맡아 둔 도형이다.
+      this.send(ws, { type: "draw", id: row.id as number, ...request, kind: request.kind ?? "shapes" } as ServerMessage);
     }
   }
 
@@ -540,7 +592,12 @@ export class Board extends DurableObject<Env> {
     } else if (message?.type === "draw-done" && Number.isSafeInteger(message.id)) {
       // 늦게 온 답이어도 지운다. 화면이 이미 그렸으므로 다시 보낼 필요가 없다.
       this.sql.exec("DELETE FROM pending_draws WHERE id = ?", message.id);
-      this.drawWaiters.get(message.id)?.({ created: message.created, error: message.error });
+      this.drawWaiters.get(message.id)?.({
+        created: message.created,
+        changed: message.changed,
+        deleted: message.deleted,
+        error: message.error,
+      });
       this.drawWaiters.delete(message.id);
     }
   }
@@ -716,6 +773,12 @@ function parseSnapshot(value: unknown): RegionSnapshot | null {
     };
     if (typeof element.text === "string") clean.text = element.text.slice(0, 2_000);
     if (typeof element.color === "string") clean.color = element.color.slice(0, 40);
+    if (typeof element.fill === "string") clean.fill = element.fill.slice(0, 40);
+    if (typeof element.strokeStyle === "string") clean.strokeStyle = element.strokeStyle.slice(0, 20);
+    if (isFiniteNumber(element.fontSize)) clean.fontSize = element.fontSize;
+    if (typeof element.from === "string") clean.from = element.from.slice(0, 100);
+    if (typeof element.to === "string") clean.to = element.to.slice(0, 100);
+    if (element.agent === true) clean.agent = true;
     elements.push(clean);
   }
   return {
