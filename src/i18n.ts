@@ -34,6 +34,7 @@ const ko = {
   openUnsupported: "열 수 없는 파일입니다. 이미지나 보드를 저장한 파일(.excalidraw)을 골라 주세요.",
   openImageFailed: "이미지를 넣지 못했습니다. 다른 형식(PNG, JPEG)으로 다시 해 주세요.",
   tooManyImages: "이 보드에 넣을 수 있는 이미지 수를 넘었습니다. 이 이미지는 저장되지 않습니다.",
+  language: "언어",
 };
 
 const en: typeof ko = {
@@ -72,6 +73,7 @@ const en: typeof ko = {
   openUnsupported: "This file can't be opened. Choose an image or a saved board file (.excalidraw).",
   openImageFailed: "Could not add that image. Try another format (PNG, JPEG).",
   tooManyImages: "This board has reached its image limit. This image will not be saved.",
+  language: "Language",
 };
 
 export type Lang = "ko" | "en";

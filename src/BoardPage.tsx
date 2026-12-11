@@ -14,7 +14,7 @@ import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from
 import { handleAgentRequest } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
 import { ConnectMenu, RegionMenu, SyncBadge } from "./panels";
-import { excalidrawLangCode, t } from "./i18n";
+import { excalidrawLangCode, lang, switchLang, t, type Lang } from "./i18n";
 
 type BoardState = "checking" | "ok" | "missing" | "error";
 
@@ -157,6 +157,20 @@ export default function BoardPage({ code }: { code: string }) {
           <MainMenu.Separator />
           <MainMenu.DefaultItems.ToggleTheme />
           <MainMenu.DefaultItems.ChangeCanvasBackground />
+          <MainMenu.Separator />
+          {/* 언어. Excalidraw의 언어 목록과 같은 모양을 쓰되, Pilgi가 지원하는 두 언어만 둔다. */}
+          <MainMenu.ItemCustom>
+            <select
+              className="dropdown-select dropdown-select__language"
+              style={{ width: "100%" }}
+              aria-label={t("language")}
+              value={lang}
+              onChange={(event) => switchLang(event.target.value as Lang)}
+            >
+              <option value="ko">한국어</option>
+              <option value="en">English</option>
+            </select>
+          </MainMenu.ItemCustom>
         </MainMenu>
       </Excalidraw>
       <input
