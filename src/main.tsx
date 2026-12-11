@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import Landing from "./Landing";
 import { lang, t } from "./i18n";
+import { LIBRARY_RETURN_PATH, libraryReturnTarget } from "./library";
 import "./theme.css";
 import "./styles.css";
 
@@ -9,6 +10,9 @@ import "./styles.css";
 const BoardPage = lazy(() => import("./BoardPage"));
 
 document.documentElement.lang = lang;
+
+// 공개 라이브러리 사이트에서 "추가"를 누르면 이 주소로 돌아온다. 보던 보드로 보낸다.
+if (location.pathname === LIBRARY_RETURN_PATH) location.replace(libraryReturnTarget(location.hash));
 
 const boardRoute = location.pathname.match(/^\/b\/([a-z0-9]+)\/?$/);
 
