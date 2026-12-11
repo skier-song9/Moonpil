@@ -26,6 +26,16 @@ export interface RegionElement {
   height: number;
   text?: string;
   color?: string;
+  /** 바탕색. 투명이면 없다. */
+  fill?: string;
+  /** 실선이 아닐 때: dashed, dotted. */
+  strokeStyle?: string;
+  fontSize?: number;
+  /** 화살표와 선이 붙어 있는 요소의 id. */
+  from?: string;
+  to?: string;
+  /** 에이전트가 그린 것인가. */
+  agent?: boolean;
 }
 
 export interface RegionSnapshot {
@@ -171,8 +181,15 @@ function describeElements(
   originX: number,
   originY: number,
 ): RegionElement[] {
-  return elements.map((element) => {
-    const described: RegionElement = {
+  // 도형 안의 글자는 따로 적지 않고, 그 도형의 text로 적는다. 에이전트는 도형의 id로 글자를 고친다.
+  const labels = new Map<string, string>();
+  for (const element of elements) {
+    if (element.type === "text" && element.containerId) labels.set(element.containerId, element.originalText || element.text);
+  }
+  const described: RegionElement[] = [];
+  for (const element of elements) {
+    if (element.type === "text" && element.containerId) continue;
+    const item: RegionElement = {
       id: element.id,
       type: element.type,
       x: round(element.x - originX),
@@ -180,11 +197,24 @@ function describeElements(
       width: round(element.width),
       height: round(element.height),
     };
-    if (element.type === "text") described.text = element.text;
-    if (element.type === "frame" && element.name) described.text = element.name;
-    if (element.strokeColor && element.strokeColor !== "#1e1e1e") described.color = element.strokeColor;
-    return described;
-  });
+    if (element.type === "text") {
+      item.text = element.text;
+      item.fontSize = round(element.fontSize);
+    }
+    if (element.type === "frame" && element.name) item.text = element.name;
+    const label = labels.get(element.id);
+    if (label !== undefined) item.text = label;
+    if (element.strokeColor && element.strokeColor !== "#1e1e1e") item.color = element.strokeColor;
+    if (element.backgroundColor && element.backgroundColor !== "transparent") item.fill = element.backgroundColor;
+    if (element.strokeStyle && element.strokeStyle !== "solid") item.strokeStyle = element.strokeStyle;
+    if (element.type === "arrow" || element.type === "line") {
+      if (element.startBinding) item.from = element.startBinding.elementId;
+      if (element.endBinding) item.to = element.endBinding.elementId;
+    }
+    if (element.customData?.pilgi === "agent") item.agent = true;
+    described.push(item);
+  }
+  return described;
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {
