@@ -50,7 +50,11 @@ await withBrowser(async (page, pageErrors) => {
   const init = await mcp("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "check", version: "0" } });
   check("MCP 서버가 사용 안내문을 준다", typeof init.instructions === "string" && init.instructions.includes("#name"));
   const tools = (await mcp("tools/list")).tools.map((tool) => tool.name).join(",");
-  check("도구 네 개가 있다", tools === "connect_board,list_regions,read_region,draw_shapes", tools);
+  check(
+    "도구 일곱 개가 있다",
+    tools === "connect_board,list_regions,read_region,drawing_guide,draw_shapes,draw_diagram,edit_elements",
+    tools,
+  );
 
   const wrong = await callTool("connect_board", { code: "ZZZZ-ZZZZ" });
   check("틀린 코드는 받아 주지 않는다", wrong.isError);

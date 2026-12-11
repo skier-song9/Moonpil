@@ -10,7 +10,7 @@ interface Handlers {
   /** 에이전트가 영역을 읽으려 한다. 지금 화면을 서버에 올린 뒤 끝난다. */
   onSnapshotRequest(): Promise<void>;
   /** 에이전트가 보낸 도형을 그린다. */
-  onDraw(request: DrawRequest): DrawReply;
+  onDraw(request: DrawRequest): DrawReply | Promise<DrawReply>;
 }
 
 type ServerMessage =
@@ -135,21 +135,16 @@ export class BoardSync {
           .catch(() => undefined)
           .then(() => this.sendMessage(ws, { type: "snapshot-done", id }));
       } else if (message.type === "draw") {
-        let reply: DrawReply;
-        try {
-          reply = this.handlers.onDraw({
-            id: message.id,
-            regionId: message.regionId,
-            origin: message.origin ?? null,
-            shapes: message.shapes,
+        const { type: _type, ...request } = message;
+        void Promise.resolve()
+          .then(() => this.handlers.onDraw({ ...request, origin: request.origin ?? null }))
+          .catch((error): DrawReply => ({ error: String(error) }))
+          .then((reply) => {
+            // 그린 도형을 서버에 바로 반영한 뒤 답한다.
+            this.localChanged(this.getLocal());
+            this.flushNow();
+            this.sendMessage(ws, { type: "draw-done", id: message.id, ...reply });
           });
-        } catch (error) {
-          reply = { error: String(error) };
-        }
-        // 그린 도형을 서버에 바로 반영한 뒤 답한다.
-        this.localChanged(this.getLocal());
-        this.flushNow();
-        this.sendMessage(ws, { type: "draw-done", id: message.id, ...reply });
       }
     };
 

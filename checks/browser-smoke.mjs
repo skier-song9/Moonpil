@@ -70,6 +70,45 @@ await withBrowser(async (page, pageErrors) => {
   check("없는 보드는 안내문을 보여 준다", notice !== null);
 
   // 없는 보드 주소를 일부러 열었으므로 404 한 건은 의도한 것이다.
+  // ---- 메뉴 맨 아래의 언어 설정 ----
+  const pickLanguage = async (value) => {
+    await page.click(".main-menu-trigger");
+    await page.waitForSelector(".dropdown-menu select.dropdown-select__language", { timeout: 5000 });
+    const last = await page.evaluate(() => {
+      const menu = document.querySelector(".dropdown-menu .dropdown-menu-container");
+      return Boolean(menu?.lastElementChild?.querySelector("select.dropdown-select__language"));
+    });
+    if (shotDir) await page.screenshot({ path: join(shotDir, `smoke-language-${value}.png`) });
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+      page.select(".dropdown-menu select.dropdown-select__language", value),
+    ]);
+    await waitForBoard(page);
+    return last;
+  };
+  await page.goto(`${BASE}/b/${code}`, { waitUntil: "domcontentloaded" });
+  await waitForBoard(page);
+  // 앞에서 다 지웠으므로 하나를 다시 그려 둔다.
+  await page.mouse.click(900, 600);
+  await drag(page, "r", 400, 300, 560, 400);
+  await page.keyboard.press("Escape");
+  await sleep(1500);
+  const before = await page.evaluate(() => document.documentElement.lang);
+  const other = before.startsWith("ko") ? "en" : "ko";
+  const atBottom = await pickLanguage(other);
+  check("메뉴 맨 아래에 언어 설정이 있다", atBottom);
+  const labels = await page.evaluate(() => [...document.querySelectorAll("button")].map((button) => button.textContent.trim()).join(" | "));
+  check(
+    "언어를 바꾸면 화면 문구가 바뀐다",
+    // Excalidraw가 문서의 언어를 자기 코드(ko-KR)로 다시 적는다.
+    (await page.evaluate(() => document.documentElement.lang)).startsWith(other) && labels.includes(other === "ko" ? "영역" : "Regions"),
+    `${other}: ${labels.slice(0, 80)}`,
+  );
+  const kept = (await serverElements(code)).filter((element) => !element.isDeleted).map((element) => element.type);
+  check("언어를 바꿔도 그린 것이 남아 있다", kept.join() === "rectangle", kept.join() || "없음");
+  await pickLanguage(before);
+  check("원래 언어로 되돌릴 수 있다", (await page.evaluate(() => document.documentElement.lang)).slice(0, 2) === before.slice(0, 2));
+
   const unexpected = unexpectedErrors(pageErrors, ["404"]);
   check("브라우저 콘솔에 오류가 없다", unexpected.length === 0, unexpected.slice(0, 3).join(" | "));
 });
