@@ -1,9 +1,11 @@
-// 라이브러리 확인: 공개 라이브러리 사이트에서 "추가"를 눌러 돌아오면 보던 보드의 라이브러리에 들어가고,
+// 라이브러리 확인: 기본 묶음(public/libraries)이 처음부터 들어와 있는가. 그리고
+// 공개 라이브러리 사이트에서 "추가"를 눌러 돌아오면 보던 보드의 라이브러리에 들어가고,
 // 새로고침해도 남는가. 보드 주소가 사이트로 넘어가지 않는가. (libraries.excalidraw.com에서 묶음 하나를 실제로 받아 온다.)
 //
 // 먼저 서버를 켠다:  npm run dev
 // 실행:              node checks/browser-library.mjs [스크린샷을 둘 폴더]
 
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { checker, openNewBoard, sleep, unexpectedErrors, waitForBoard, withBrowser } from "./lib.mjs";
 
@@ -43,7 +45,46 @@ await withBrowser(async (page, pageErrors) => {
   });
   await openNewBoard(page);
   const boardUrl = page.url();
-  check("처음에는 라이브러리가 비어 있다", (await savedCount(page)) === 0);
+  // ---- 처음부터 가지고 시작하는 묶음 (public/libraries) ----
+  const expected = readdirSync(new URL("../public/libraries", import.meta.url)).filter((name) => name.endsWith(".excalidrawlib"));
+  const installedFiles = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("pilgi:defaultLibraries") ?? "[]").map((key) => key.split("@")[0]));
+  const waitForDefaults = async () => {
+    for (let i = 0; i < 60 && (await installedFiles()).length < expected.length; i++) await sleep(500);
+    await sleep(1500); // 마지막 묶음이 저장될 때까지
+  };
+  await waitForDefaults();
+  const defaults = await savedCount(page);
+  check(
+    "기본 묶음이 모두 라이브러리에 들어온다",
+    expected.length > 0 && (await installedFiles()).sort().join() === expected.sort().join() && defaults > expected.length,
+    `묶음 ${expected.length}개, 도형 ${defaults}개`,
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForBoard(page);
+  await sleep(4000);
+  check("다시 열어도 기본 묶음이 겹쳐 들어오지 않는다", (await savedCount(page)) === defaults, `${await savedCount(page)}개`);
+
+  // 사용자가 지운 것은 되살아나지 않는다.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const request = indexedDB.open("pilgi", 1);
+        request.onsuccess = () => {
+          const store = request.result.transaction("library", "readwrite").objectStore("library");
+          const get = store.get("items");
+          get.onsuccess = () => {
+            const put = store.put(get.result.slice(5), "items");
+            put.onsuccess = () => resolve();
+          };
+        };
+      }),
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForBoard(page);
+  await sleep(4000);
+  check("지운 도형은 다시 열어도 되살아나지 않는다", (await savedCount(page)) === defaults - 5, `${await savedCount(page)}개`);
+  const start = await savedCount(page);
 
   await openLibrary(page);
   const browse = await page.evaluate(() => {
@@ -63,7 +104,7 @@ await withBrowser(async (page, pageErrors) => {
   await sleep(1500);
   const added = await savedCount(page);
   check("추가할지 한 번 묻는다", asked.length === 1, asked.join(" | "));
-  check("확인하면 묶음이 라이브러리에 저장된다", added > 0, `저장된 항목 ${added}개`);
+  check("확인하면 묶음이 라이브러리에 저장된다", added > start, `${start}개에서 ${added}개`);
   check("주소에서 추가 표시가 지워진다 (새로고침해도 다시 묻지 않는다)", !page.url().includes("addLibrary"), page.url());
   if (shotDir) await page.screenshot({ path: join(shotDir, "library-2-added.png") });
 
