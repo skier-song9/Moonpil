@@ -30,6 +30,13 @@ body,
   text-align: center;
 }
 
+/* 로고. 글자 "Pilgi"가 바로 아래에 있으므로 그림에는 대체 글을 붙이지 않는다. */
+.landing .logo {
+  width: 160px;
+  height: 160px;
+  margin-bottom: -8px;
+}
+
 .landing h1 {
   margin: 0;
   font-size: 48px;
