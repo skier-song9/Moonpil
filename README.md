@@ -52,6 +52,7 @@ node checks/agent-scenario-b.mjs
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
 
 - `browser-smoke.mjs` 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
+- `webkit-toolbar.swift` Safari의 엔진(WebKit)에서 숫자 단축키로 도구를 바꾸면 툴바 아이콘이 따라 칠해지는지 본다. Chrome에서는 나지 않는 Safari 버그를 막아 둔 것을 지킨다. macOS에서만 돈다. 실행 방법은 파일 맨 위에 있다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
 - `browser-open.mjs` 메뉴의 "열기"로 이미지를 넣으면 서버에 저장되고 영역 이미지에 들어가는지, 저장한 보드 파일이 열리는지 본다.
 - `browser-library.mjs` 기본 묶음(`public/libraries`)이 처음부터 들어와 있는지, 공개 라이브러리 사이트에서 묶음을 추가하고 돌아오면 라이브러리에 들어가 남는지 본다. 이 확인만 바깥 사이트(libraries.excalidraw.com)에서 묶음 하나를 받아 온다.

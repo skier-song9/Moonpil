@@ -133,6 +133,9 @@ export default function BoardPage({ code }: { code: string }) {
         excalidrawAPI={setApi}
         libraryReturnUrl={`${location.origin}${LIBRARY_RETURN_PATH}`}
         langCode={excalidrawLangCode}
+        // 보드는 화면 전체가 캔버스다. 이것이 없으면 초점이 캔버스 밖에 있을 때(막 열었을 때, 위쪽 메뉴를 쓴 뒤)
+        // 숫자·글자 단축키가 듣지 않는다. 입력란에서 누른 글자는 Excalidraw가 스스로 걸러 낸다.
+        handleKeyboardGlobally
         onChange={(elements, _appState, files) => {
           syncRef.current?.localChanged(elements);
           filesRef.current?.sync(elements, files);

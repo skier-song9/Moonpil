@@ -23,6 +23,13 @@ await withBrowser(async (page, pageErrors) => {
   const code = await openNewBoard(page);
   check("새 보드가 만들어지고 서버와 연결된다", /^[a-z0-9]{24}$/.test(code), code);
 
+  // 캔버스를 한 번도 누르지 않아 초점이 캔버스 밖에 있어도 숫자 단축키가 도구를 바꾼다.
+  await page.keyboard.press("2");
+  await page.waitForSelector('[data-testid="toolbar-rectangle"]:checked', { timeout: 2000 }).catch(() => {});
+  const picked = await page.$$eval(".App-toolbar input[type=radio]:checked", (inputs) => inputs.map((input) => input.dataset.testid).join(","));
+  check("캔버스를 누르기 전에도 숫자 단축키가 듣는다", picked === "toolbar-rectangle", picked || "없음");
+  await page.keyboard.press("1");
+
   // 사각형 하나와 펜 획 하나를 그린다.
   await page.mouse.click(900, 600);
   await drag(page, "r", 300, 250, 520, 400);
