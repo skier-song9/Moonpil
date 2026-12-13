@@ -1145,7 +1145,23 @@ function boxOf(element: StoredElement): Box {
   const width = number(element.width);
   const height = number(element.height);
   // 선과 화살표는 너비나 높이가 음수일 수 있다.
-  return { x: Math.min(x, x + width), y: Math.min(y, y + height), width: Math.abs(width), height: Math.abs(height) };
+  let left = Math.min(x, x + width);
+  let top = Math.min(y, y + height);
+  let right = Math.max(x, x + width);
+  let bottom = Math.max(y, y + height);
+  // 펜 획, 선, 화살표의 x, y는 첫 점이고 나머지 점은 그 왼쪽이나 위로 갈 수 있다. 점이 있으면 점까지 넣는다.
+  if (Array.isArray(element.points)) {
+    for (const point of element.points as unknown[]) {
+      if (!Array.isArray(point)) continue;
+      const px = x + number(point[0]);
+      const py = y + number(point[1]);
+      left = Math.min(left, px);
+      top = Math.min(top, py);
+      right = Math.max(right, px);
+      bottom = Math.max(bottom, py);
+    }
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 function updatedOf(element: StoredElement): number {
