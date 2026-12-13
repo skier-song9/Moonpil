@@ -297,6 +297,18 @@ export function SyncBadge({
   );
 }
 
+/** 보드가 크기 한도에 닿아 일부가 저장되지 않았을 때. */
+export function FullBanner({ onClose }: { onClose(): void }) {
+  return (
+    <div className="expired-banner" role="alert">
+      {t("boardFull")}
+      <button className="banner-close" onClick={onClose} aria-label={t("close")}>
+        ×
+      </button>
+    </div>
+  );
+}
+
 /** 열어 둔 사이에 보드가 만료되었을 때. 화면의 내용은 남아 있으니 내보내라고 알린다. */
 export function ExpiredBanner() {
   return (

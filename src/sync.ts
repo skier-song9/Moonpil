@@ -7,6 +7,8 @@ interface Handlers {
   /** 서버에서 온 요소. 화면의 요소와 합쳐야 한다. */
   onRemote(elements: ExcalidrawElement[]): void;
   onStatus(status: SyncStatus): void;
+  /** 보드가 가득 차서 서버가 일부 변경을 저장하지 않았다. */
+  onBoardFull(): void;
   /** 보드가 서버에서 지워질 시각이 정해지거나 늦춰졌다. */
   onExpiry(expiresAt: number): void;
   /** 에이전트가 영역을 읽으려 한다. 지금 화면을 서버에 올린 뒤 끝난다. */
@@ -19,6 +21,7 @@ type ServerMessage =
   | { type: "elements"; elements: ExcalidrawElement[] }
   | { type: "ready" }
   | { type: "expiry"; expiresAt: number }
+  | { type: "rejected"; ids: string[]; reason: "full" | "rate" }
   | { type: "snapshot-request"; id: string }
   | ({ type: "draw" } & DrawRequest);
 
@@ -32,6 +35,8 @@ const PING_EVERY_MS = 15_000;
 const PONG_GRACE_MS = 10_000;
 // 서버가 만료로 보드를 지우며 닫을 때의 코드 (worker/board.ts의 CLOSE_EXPIRED).
 const CLOSE_EXPIRED = 4404;
+// 너무 자주 보내 서버가 거절한 것을 다시 보내기까지 기다리는 시간.
+const RATE_RETRY_MS = 2000;
 
 /**
  * 보드 화면과 서버를 웹소켓으로 잇는다.
@@ -131,6 +136,18 @@ export class BoardSync {
         // 끊겨 있는 동안 그린 것, 서버에 아직 없는 것을 모두 보낸다.
         this.pending.clear();
         this.localChanged(this.getLocal());
+      } else if (message.type === "rejected" && Array.isArray(message.ids)) {
+        if (message.reason === "rate") {
+          // 서버가 잠깐 받지 않았다. 보낸 적 없는 것으로 되돌려 두었다가 다시 보낸다.
+          for (const id of message.ids) this.serverVersions.delete(id);
+          setTimeout(() => {
+            if (!this.stopped) this.localChanged(this.getLocal());
+          }, RATE_RETRY_MS);
+        } else {
+          // 가득 찬 보드다. 같은 내용을 다시 보내도 받지 않으므로, 그 요소가 다시 바뀔 때까지 보내지 않는다.
+          // 다시 연결하면 서버에 없는 것을 모두 다시 보내므로 그때 다시 시도된다.
+          this.handlers.onBoardFull();
+        }
       } else if (message.type === "expiry") {
         if (typeof message.expiresAt === "number") this.handlers.onExpiry(message.expiresAt);
       } else if (message.type === "snapshot-request") {

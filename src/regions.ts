@@ -12,6 +12,7 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { t } from "./i18n";
 
 /** 보드 전체를 가리키는 영역의 id. 이름은 서버가 "전체"와 "all"로 받아 준다. */
 export const WHOLE_BOARD_ID = "all";
@@ -65,6 +66,8 @@ const MAX_IMAGE_SIDE = 1568;
 const MAX_IMAGE_BYTES = 1_200_000;
 const WHOLE_BOARD_PADDING = 24;
 const SNAPSHOT_DELAY_MS = 1000;
+// 서버가 받는 이름 붙은 영역의 수. worker/board.ts의 MAX_REGIONS와 같아야 한다.
+const MAX_REGIONS = 30;
 
 /** 지워지지 않은 영역(프레임)만 고른다. */
 function framesOf(elements: readonly ExcalidrawElement[]): ExcalidrawFrameElement[] {
@@ -292,10 +295,13 @@ export class RegionSnapshots {
   private readonly uploaded = new Map<string, string>();
   private pruned = false;
   private stopped = false;
+  private warnedTooMany = false;
 
   constructor(
     private readonly code: string,
     private readonly api: ExcalidrawImperativeAPI,
+    /** 보드가 가득 차서 영역을 저장하지 못했을 때. */
+    private readonly onFull: () => void,
   ) {}
 
   /** 화면이 바뀔 때마다 부른다. 잠깐 멈추면 그때 올린다. */
@@ -333,8 +339,13 @@ export class RegionSnapshots {
   private targets(): RenderTarget[] {
     const elements = liveElements(this.api);
     const targets: RenderTarget[] = [];
-    for (const frame of framesOf(elements)) {
-      if (!frame.name) continue;
+    // 먼저 만든 영역부터 한도까지만 올린다. 요소 배열은 만든 순서대로다.
+    const named = framesOf(elements).filter((frame): frame is ExcalidrawFrameElement & { name: string } => Boolean(frame.name));
+    if (named.length > MAX_REGIONS && !this.warnedTooMany) {
+      this.warnedTooMany = true;
+      this.api.setToast({ message: t("tooManyRegions"), closable: true });
+    }
+    for (const frame of named.slice(0, MAX_REGIONS)) {
       const overlapping: NonDeletedExcalidrawElement[] = elementsOverlappingBBox({
         elements,
         bounds: frame,
@@ -401,6 +412,12 @@ export class RegionSnapshots {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(snapshot),
       });
+      if (response.status === 413 || response.status === 409) {
+        // 보드가 가득 찼다. 같은 내용을 다시 올려도 받지 않으므로, 영역이 바뀔 때까지 올리지 않는다.
+        if (response.status === 413) this.onFull();
+        this.uploaded.set(target.id, fingerprint);
+        continue;
+      }
       if (!response.ok) throw new Error(`영역 올리기 실패: ${response.status}`);
       this.uploaded.set(target.id, fingerprint);
     }

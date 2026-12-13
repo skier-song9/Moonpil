@@ -13,6 +13,7 @@ export default {
     const path = url.pathname;
 
     if (path === "/mcp") {
+      if (!(await allowed(env.MCP_LIMITER, request))) return json({ error: "rate_limited" }, 429);
       return handleMcp(request, env);
     }
 
@@ -20,6 +21,7 @@ export default {
       if (request.method !== "POST") {
         return json({ error: "method_not_allowed" }, 405);
       }
+      if (!(await allowed(env.CREATE_LIMITER, request))) return json({ error: "rate_limited" }, 429);
       const code = newBoardCode();
       await boardStub(env, code).create();
       return json({ code }, 201);
@@ -36,6 +38,7 @@ export default {
 
       if (rest === "/pair") {
         if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+        if (!(await allowed(env.CREATE_LIMITER, request))) return json({ error: "rate_limited" }, 429);
         return createPairCode(env, code);
       }
 
@@ -51,6 +54,18 @@ export default {
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
+
+/** 이 요청을 보낸 곳이 한도 안에 있는가. 한도를 설정하지 않았으면 언제나 그렇다. */
+async function allowed(limiter: RateLimit | undefined, request: Request): Promise<boolean> {
+  if (!limiter) return true;
+  const key = request.headers.get("CF-Connecting-IP") ?? "local";
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch {
+    // 제한 기능이 잠시 답하지 않으면 막지 않는다.
+    return true;
+  }
+}
 
 /** 보드 화면에 보여 줄 짧은 연결 코드를 만든다. */
 async function createPairCode(env: Env, boardCode: string): Promise<Response> {

@@ -15,6 +15,12 @@
       { "name": "PAIR", "class_name": "Pair" }
     ]
   },
+  // 접속한 곳(IP)마다의 요청 한도 (F16). 한도는 Cloudflare 위치마다 따로 센다.
+  // 보드 만들기와 짧은 연결 코드 만들기: 1분에 20번. 에이전트의 MCP 요청: 1분에 300번.
+  "ratelimits": [
+    { "name": "CREATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "MCP_LIMITER", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } }
+  ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Board"] },
     { "tag": "v2", "new_sqlite_classes": ["Pair"] }

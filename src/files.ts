@@ -218,6 +218,8 @@ export class BoardFiles {
   constructor(
     private readonly code: string,
     private readonly api: ExcalidrawImperativeAPI,
+    /** 보드가 가득 차서 이미지를 저장하지 못했을 때. */
+    private readonly onFull: () => void,
   ) {}
 
   stop(): void {
@@ -266,6 +268,12 @@ export class BoardFiles {
         this.api.setToast({ message: t("tooManyImages"), closable: true });
         // 다시 시도해도 같은 답이므로 이번 화면에서는 더 올리지 않는다.
         this.onServer.add(file.id);
+      } else if (response.status === 413) {
+        this.onFull();
+        this.onServer.add(file.id);
+      } else if (response.status === 429) {
+        // 한꺼번에 많이 올려서 서버가 잠깐 받지 않았다. 조금 뒤 다시 올린다.
+        setTimeout(() => this.sync(this.api.getSceneElements(), this.api.getFiles()), 2000);
       }
     } catch (error) {
       console.warn("[pilgi] 이미지를 올리지 못했다", error);

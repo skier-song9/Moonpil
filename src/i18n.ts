@@ -43,6 +43,9 @@ const ko = {
   openImageFailed: "이미지를 넣지 못했습니다. 다른 형식(PNG, JPEG)으로 다시 해 주세요.",
   tooManyImages: "이 보드에 넣을 수 있는 이미지 수를 넘었습니다. 이 이미지는 저장되지 않습니다.",
   language: "언어",
+  close: "닫기",
+  boardFull: "보드가 가득 찼습니다(요소 10 MB, 보드 전체 25 MB까지). 마지막 변경의 일부가 서버에 저장되지 않았습니다. 필요 없는 것을 지우거나, 메뉴의 \"다른 이름으로 저장...\"으로 받아 두고 새 보드에서 이어 쓰세요.",
+  tooManyRegions: "영역은 30개까지 에이전트에게 보입니다. 그 뒤에 만든 영역은 올라가지 않습니다.",
 };
 
 const en: typeof ko = {
@@ -90,6 +93,9 @@ const en: typeof ko = {
   openImageFailed: "Could not add that image. Try another format (PNG, JPEG).",
   tooManyImages: "This board has reached its image limit. This image will not be saved.",
   language: "Language",
+  close: "Close",
+  boardFull: "This board is full (up to 10 MB of drawing, 25 MB in total). Some of your latest changes were not saved on the server. Delete what you don't need, or save it with \"Save to...\" in the menu and continue on a new board.",
+  tooManyRegions: "Your agent can see up to 30 regions. Regions made after that are not uploaded.",
 };
 
 export type Lang = "ko" | "en";
