@@ -212,7 +212,7 @@ export function applyEdits(api: ExcalidrawImperativeAPI, request: DrawRequest): 
       if (label) {
         set(label, measured);
       } else {
-        const labelId = `pilgi-${request.id}-e${index}`;
+        const labelId = `moonpil-${request.id}-e${index}`;
         if (!original.has(labelId)) {
           added.push({
             ...builtLabel,
@@ -221,7 +221,7 @@ export function applyEdits(api: ExcalidrawImperativeAPI, request: DrawRequest): 
             containerId: host.id,
             frameId: host.frameId,
             strokeColor: strokeColor(edit.textColor, host.backgroundColor !== "transparent" ? "#1e1e1e" : host.strokeColor),
-            customData: { pilgi: "agent" },
+            customData: { moonpil: "agent" },
           } as ExcalidrawElement);
           set(host, { boundElements: [...(get(host.id)?.boundElements ?? []), { id: labelId, type: "text" }] });
         }

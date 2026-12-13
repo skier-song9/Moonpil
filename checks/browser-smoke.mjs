@@ -25,7 +25,7 @@ await withBrowser(async (page, pageErrors) => {
   const guide = await page.$eval(".guide", (element) => element.textContent).catch(() => "");
   check(
     "첫 화면에 이 서버 주소로 된 등록 명령과 #이름 안내가 있다",
-    guide.includes(`claude mcp add --scope user --transport http pilgi ${BASE}/mcp`) && guide.includes("#all"),
+    guide.includes(`claude mcp add --scope user --transport http moonpil ${BASE}/mcp`) && guide.includes("#all"),
     guide.slice(0, 60),
   );
 

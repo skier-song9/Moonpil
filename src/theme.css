@@ -1,8 +1,8 @@
 /*
- * Pilgi의 색. 색은 모두 이 파일에서 정한다. 설명은 DESIGN.md에 있다.
+ * Moonpil의 색. 색은 모두 이 파일에서 정한다. 설명은 DESIGN.md에 있다.
  *
  * 1. 팔레트: 초록 여덟 단계.
- * 2. 역할: 팔레트의 색에 쓰임새를 붙인 이름. Pilgi의 화면은 이 이름만 쓴다.
+ * 2. 역할: 팔레트의 색에 쓰임새를 붙인 이름. Moonpil의 화면은 이 이름만 쓴다.
  * 3. Excalidraw: 캔버스 화면의 보라·파랑을 초록으로 바꾼다.
  *    (캔버스에 직접 그리는 색은 CSS로 못 바꿔서 vite.config.ts에서 바꾼다.)
  */
@@ -10,71 +10,71 @@
 /* ---- 1. 팔레트 -------------------------------------------------------------- */
 
 :root {
-  --pilgi-green-900: #1b5e20;
-  --pilgi-green-800: #2e7d32;
-  --pilgi-green-700: #388e3c;
-  --pilgi-green-600: #43a047;
-  --pilgi-green-500: #4caf50;
-  --pilgi-green-300: #81c784;
-  --pilgi-green-200: #a5d6a7;
-  --pilgi-green-100: #c8e6c9;
+  --moonpil-green-900: #1b5e20;
+  --moonpil-green-800: #2e7d32;
+  --moonpil-green-700: #388e3c;
+  --moonpil-green-600: #43a047;
+  --moonpil-green-500: #4caf50;
+  --moonpil-green-300: #81c784;
+  --moonpil-green-200: #a5d6a7;
+  --moonpil-green-100: #c8e6c9;
 }
 
 /* ---- 2. 역할 ---------------------------------------------------------------- */
 
 :root {
   /* 주 버튼과 강조. 흰 글자와의 대비 5.1:1. */
-  --pilgi-primary: var(--pilgi-green-800);
+  --moonpil-primary: var(--moonpil-green-800);
   /* 팔레트 밖의 색: 800과 900의 중간. 누르기 전(800)과 누른 뒤(900) 사이의 단계가 필요해서 만들었다. */
-  --pilgi-primary-hover: #256d29;
-  --pilgi-primary-active: var(--pilgi-green-900);
-  --pilgi-on-primary: #ffffff;
+  --moonpil-primary-hover: #256d29;
+  --moonpil-primary-active: var(--moonpil-green-900);
+  --moonpil-on-primary: #ffffff;
   /* 고른 항목의 바탕과 그 위의 글자. 대비 5.9:1. */
-  --pilgi-primary-container: var(--pilgi-green-100);
-  --pilgi-on-primary-container: var(--pilgi-green-900);
-  --pilgi-primary-container-hover: var(--pilgi-green-200);
-  --pilgi-focus-ring: var(--pilgi-green-200);
-  --pilgi-success: var(--pilgi-green-500);
+  --moonpil-primary-container: var(--moonpil-green-100);
+  --moonpil-on-primary-container: var(--moonpil-green-900);
+  --moonpil-primary-container-hover: var(--moonpil-green-200);
+  --moonpil-focus-ring: var(--moonpil-green-200);
+  --moonpil-success: var(--moonpil-green-500);
 
   /* 무채색과 경고색은 Excalidraw의 값을 그대로 따른다. */
-  --pilgi-text: #1b1b1f;
-  --pilgi-text-muted: #6b6b76;
-  --pilgi-text-faint: #8a8a94;
-  --pilgi-surface: #ffffff;
-  --pilgi-surface-low: #ececf4;
-  --pilgi-surface-hover: #f1f1f5;
-  --pilgi-surface-sunken: #fafafc;
-  --pilgi-border: #e4e4ea;
-  --pilgi-border-strong: #c9c9d1;
-  --pilgi-danger: #c0262d;
-  --pilgi-idle: #a1a1aa;
-  --pilgi-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --moonpil-text: #1b1b1f;
+  --moonpil-text-muted: #6b6b76;
+  --moonpil-text-faint: #8a8a94;
+  --moonpil-surface: #ffffff;
+  --moonpil-surface-low: #ececf4;
+  --moonpil-surface-hover: #f1f1f5;
+  --moonpil-surface-sunken: #fafafc;
+  --moonpil-border: #e4e4ea;
+  --moonpil-border-strong: #c9c9d1;
+  --moonpil-danger: #c0262d;
+  --moonpil-idle: #a1a1aa;
+  --moonpil-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
-/* 어두운 테마. Excalidraw가 이 클래스를 붙인다. 보드 화면의 Pilgi 패널이 같이 바뀐다. */
+/* 어두운 테마. Excalidraw가 이 클래스를 붙인다. 보드 화면의 Moonpil 패널이 같이 바뀐다. */
 :root .excalidraw.theme--dark {
-  --pilgi-primary: var(--pilgi-green-300);
-  --pilgi-primary-hover: var(--pilgi-green-200);
-  --pilgi-primary-active: var(--pilgi-green-100);
+  --moonpil-primary: var(--moonpil-green-300);
+  --moonpil-primary-hover: var(--moonpil-green-200);
+  --moonpil-primary-active: var(--moonpil-green-100);
   /* 어두운 바탕에서는 밝은 초록 위에 어두운 글자를 쓴다. 대비 9.3:1. */
-  --pilgi-on-primary: #121212;
-  --pilgi-primary-container: var(--pilgi-green-900);
-  --pilgi-on-primary-container: var(--pilgi-green-100);
-  --pilgi-primary-container-hover: var(--pilgi-green-800);
-  --pilgi-focus-ring: var(--pilgi-green-600);
+  --moonpil-on-primary: #121212;
+  --moonpil-primary-container: var(--moonpil-green-900);
+  --moonpil-on-primary-container: var(--moonpil-green-100);
+  --moonpil-primary-container-hover: var(--moonpil-green-800);
+  --moonpil-focus-ring: var(--moonpil-green-600);
 
-  --pilgi-text: #e3e3e8;
-  --pilgi-text-muted: #a9a9b4;
-  --pilgi-text-faint: #8e8d9c;
-  --pilgi-surface: #232329;
-  --pilgi-surface-low: #2e2e36;
-  --pilgi-surface-hover: #31313a;
-  --pilgi-surface-sunken: #1b1b20;
-  --pilgi-border: #3a3a44;
-  --pilgi-border-strong: #46464f;
-  --pilgi-danger: #ffa8a5;
-  --pilgi-idle: #7a7a7a;
-  --pilgi-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --moonpil-text: #e3e3e8;
+  --moonpil-text-muted: #a9a9b4;
+  --moonpil-text-faint: #8e8d9c;
+  --moonpil-surface: #232329;
+  --moonpil-surface-low: #2e2e36;
+  --moonpil-surface-hover: #31313a;
+  --moonpil-surface-sunken: #1b1b20;
+  --moonpil-border: #3a3a44;
+  --moonpil-border-strong: #46464f;
+  --moonpil-danger: #ffa8a5;
+  --moonpil-idle: #7a7a7a;
+  --moonpil-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 /* ---- 3. Excalidraw ---------------------------------------------------------- */
@@ -85,29 +85,29 @@
  * 대화 상자는 body 바로 아래에 따로 그려지므로 ".board" 같은 바깥 요소에 기대면 안 된다.
  */
 :root .excalidraw {
-  --color-primary: var(--pilgi-green-800);
+  --color-primary: var(--moonpil-green-800);
   --color-primary-darker: #256d29;
-  --color-primary-darkest: var(--pilgi-green-900);
+  --color-primary-darkest: var(--moonpil-green-900);
   --color-primary-hover: #256d29;
-  --color-primary-light: var(--pilgi-green-100);
-  --color-primary-light-darker: var(--pilgi-green-200);
+  --color-primary-light: var(--moonpil-green-100);
+  --color-primary-light-darker: var(--moonpil-green-200);
   --color-brand-hover: #256d29;
-  --color-brand-active: var(--pilgi-green-900);
-  --color-surface-primary-container: var(--pilgi-green-100);
-  --color-on-primary-container: var(--pilgi-green-900);
-  --color-logo-text: var(--pilgi-green-900);
+  --color-brand-active: var(--moonpil-green-900);
+  --color-surface-primary-container: var(--moonpil-green-100);
+  --color-on-primary-container: var(--moonpil-green-900);
+  --color-logo-text: var(--moonpil-green-900);
   /*
    * 고른 요소의 테두리. 캔버스가 이 값을 글자 그대로 읽으므로 var()가 아니라 색을 직접 적는다.
    * (green-700)
    */
   --color-selection: #388e3c;
-  --link-color: var(--pilgi-green-800);
+  --link-color: var(--moonpil-green-800);
   /* 체크 상자 같은 브라우저 기본 입력 요소의 색 */
-  accent-color: var(--pilgi-green-800);
-  --select-highlight-color: var(--pilgi-green-600);
-  --focus-highlight-color: var(--pilgi-green-200);
+  accent-color: var(--moonpil-green-800);
+  --select-highlight-color: var(--moonpil-green-600);
+  --focus-highlight-color: var(--moonpil-green-200);
   /* 투명도 막대의 채워진 부분 */
-  --color-slider-track: var(--pilgi-green-200);
+  --color-slider-track: var(--moonpil-green-200);
   /*
    * 팔레트 밖의 색: 가장 밝은 100보다 한 단계 더 밝은 초록 (같은 계열의 50).
    * 마우스를 올린 자리의 옅은 바탕에 쓴다. 100은 이 자리에 쓰기에는 진하다.
@@ -116,25 +116,25 @@
 }
 
 :root .excalidraw.theme--dark {
-  --color-primary: var(--pilgi-green-300);
-  --color-primary-darker: var(--pilgi-green-200);
-  --color-primary-darkest: var(--pilgi-green-100);
-  --color-primary-hover: var(--pilgi-green-200);
-  --color-brand-hover: var(--pilgi-green-200);
-  --color-brand-active: var(--pilgi-green-100);
-  --color-surface-primary-container: var(--pilgi-green-900);
-  --color-on-primary-container: var(--pilgi-green-100);
-  --color-logo-text: var(--pilgi-green-100);
+  --color-primary: var(--moonpil-green-300);
+  --color-primary-darker: var(--moonpil-green-200);
+  --color-primary-darkest: var(--moonpil-green-100);
+  --color-primary-hover: var(--moonpil-green-200);
+  --color-brand-hover: var(--moonpil-green-200);
+  --color-brand-active: var(--moonpil-green-100);
+  --color-surface-primary-container: var(--moonpil-green-900);
+  --color-on-primary-container: var(--moonpil-green-100);
+  --color-logo-text: var(--moonpil-green-100);
   /*
    * 어두운 테마의 캔버스는 색을 뒤집어 그린다. 가장 어두운 초록(green-900)을 주면
    * 화면에는 green-300에 가까운 밝은 초록(#83bd87)으로 보인다.
    */
   --color-selection: #1b5e20;
-  --link-color: var(--pilgi-green-300);
-  accent-color: var(--pilgi-green-300);
-  --select-highlight-color: var(--pilgi-green-300);
-  --focus-highlight-color: var(--pilgi-green-600);
-  --color-slider-track: var(--pilgi-green-800);
+  --link-color: var(--moonpil-green-300);
+  accent-color: var(--moonpil-green-300);
+  --select-highlight-color: var(--moonpil-green-300);
+  --focus-highlight-color: var(--moonpil-green-600);
+  --color-slider-track: var(--moonpil-green-800);
   /*
    * 팔레트 밖의 색 셋: 어두운 바탕에 얹는 낮은 채도의 초록.
    * Excalidraw가 이 자리에 쓰던 어두운 보라와 밝기·채도를 맞추고 색상만 초록으로 돌렸다.
@@ -150,7 +150,7 @@
  * (Safari는 이 자리에 기기 설정의 강조색을 쓰므로 바뀌지 않는다.)
  */
 :where(.excalidraw) :focus-visible {
-  outline-color: var(--pilgi-green-600);
+  outline-color: var(--moonpil-green-600);
 }
 
 /* Excalidraw가 변수 없이 파란색을 직접 적어 둔 곳들. */
@@ -177,15 +177,15 @@
   background-color: var(--color-primary-light-darker);
 }
 :root .excalidraw-hyperlinkContainer button {
-  color: var(--pilgi-green-800);
+  color: var(--moonpil-green-800);
 }
 :root .excalidraw .publish-library__buttons--confirm.ToolIcon_type_button,
 :root .excalidraw .publish-library-success-close.ToolIcon_type_button {
-  background-color: var(--pilgi-green-800);
+  background-color: var(--moonpil-green-800);
 }
 :root .excalidraw .publish-library__buttons--confirm.ToolIcon_type_button:hover,
 :root .excalidraw .publish-library-success-close.ToolIcon_type_button:hover {
-  background-color: var(--pilgi-green-900);
+  background-color: var(--moonpil-green-900);
 }
 :root .excalidraw .PasteChartDialog .ChartPreview:hover {
   border-color: var(--select-highlight-color);
@@ -207,5 +207,5 @@
  * 실제 화면의 확인은 checks/webkit-toolbar.swift.
  */
 .excalidraw .ToolIcon:has(> .ToolIcon_type_radio:checked) {
-  --pilgi-webkit-radio-restyle: 1;
+  --moonpil-webkit-radio-restyle: 1;
 }

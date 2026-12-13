@@ -1,12 +1,12 @@
 import type { LibraryPersistenceAdapter } from "@excalidraw/excalidraw/data/library";
 import type { ExcalidrawImperativeAPI, LibraryItems } from "@excalidraw/excalidraw/types";
-import defaultLibraries from "virtual:pilgi-libraries";
+import defaultLibraries from "virtual:moonpil-libraries";
 
 // 라이브러리(자주 쓰는 도형 묶음)를 이 브라우저에 저장한다.
 // 보드가 아니라 기기에 딸린 것이다. 보드는 24시간 뒤 사라지지만 라이브러리는 남는다.
 // 묶음 하나가 수 MB일 수 있어서 localStorage가 아니라 IndexedDB를 쓴다.
 
-const DATABASE = "pilgi";
+const DATABASE = "moonpil";
 const STORE = "library";
 const KEY = "items";
 
@@ -56,7 +56,7 @@ export const libraryAdapter: LibraryPersistenceAdapter = {
 // 보드 주소에는 보드에 들어가는 코드가 들어 있으므로 그대로 넘기지 않는다.
 // 대신 코드가 없는 주소(/library-return)를 넘기고, 돌아왔을 때 이 기기에서 마지막으로 보던 보드로 보낸다.
 
-const LAST_BOARD_KEY = "pilgi:lastBoard";
+const LAST_BOARD_KEY = "moonpil:lastBoard";
 export const LIBRARY_RETURN_PATH = "/library-return";
 
 /** 지금 보고 있는 보드를 적어 둔다. 탭이 여러 개면 마지막으로 본 탭의 보드가 남는다. */
@@ -84,7 +84,7 @@ export function libraryReturnTarget(hash: string): string {
 // 넣은 묶음은 적어 두고 다시 넣지 않는다. 사용자가 지운 도형이 다음에 열 때 되살아나지 않게 하기 위해서다.
 // 묶음 파일의 내용이 바뀌거나 새 묶음이 생기면 그것만 다시 넣는다 (이미 있는 도형은 겹쳐 들어가지 않는다).
 
-const DEFAULTS_KEY = "pilgi:defaultLibraries";
+const DEFAULTS_KEY = "moonpil:defaultLibraries";
 let installing = false;
 
 function installedDefaults(): string[] {

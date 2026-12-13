@@ -12,7 +12,7 @@ export const QUOTA_ERROR = "quota_exhausted";
 
 /** 에이전트에게 돌려줄 안내. 한국어 사용자에게 그대로 전할 수 있게 한국어 문장도 붙인다. */
 export const QUOTA_MESSAGE_FOR_AGENTS =
-  "Pilgi is still in beta and today's free usage limit has been used up, so the board cannot be changed right now. " +
+  "Moonpil is still in beta and today's free usage limit has been used up, so the board cannot be changed right now. " +
   "It resets at 00:00 UTC (09:00 KST). Tell the user this message: " +
   "아직 베타 버전이므로 금일 무료 한도가 모두 소진되었습니다. 빠른 시일 내에 서비스를 확장할 계획입니다. 이용해 주셔서 감사합니다.";
 
@@ -23,7 +23,7 @@ export const QUOTA_MESSAGE_FOR_AGENTS =
 export function isQuotaError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   const quota = /free tier|exceeded|quota|daily limit/i.test(message);
-  if (quota) console.error("Pilgi: 무료 한도로 보이는 오류", message);
+  if (quota) console.error("Moonpil: 무료 한도로 보이는 오류", message);
   return quota;
 }
 

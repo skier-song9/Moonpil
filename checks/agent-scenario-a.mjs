@@ -98,7 +98,7 @@ await withBrowser(async (page, pageErrors) => {
 
   let elements = (await serverElements(code)).filter((element) => !element.isDeleted);
   const frame = elements.find((element) => element.type === "frame");
-  const agentMade = elements.filter((element) => element.id.startsWith("pilgi-"));
+  const agentMade = elements.filter((element) => element.id.startsWith("moonpil-"));
   const ellipse = agentMade.find((element) => element.type === "ellipse");
   const rectangle = elements.find((element) => element.id === rectangleId);
   const inFrame = agentMade.filter((element) => element.frameId === frame.id).map((element) => element.type).sort().join(",");
@@ -194,8 +194,8 @@ await withBrowser(async (page, pageErrors) => {
   elements = (await serverElements(code)).filter((element) => !element.isDeleted);
   check(
     "새로고침해도 같은 그림이 두 번 그려지지 않는다",
-    elements.filter((element) => element.id.startsWith("pilgi-")).length === 8,
-    `${elements.filter((element) => element.id.startsWith("pilgi-")).length}개`,
+    elements.filter((element) => element.id.startsWith("moonpil-")).length === 8,
+    `${elements.filter((element) => element.id.startsWith("moonpil-")).length}개`,
   );
   if (shotDir) await page.screenshot({ path: join(shotDir, "agent-a-final.png") });
 

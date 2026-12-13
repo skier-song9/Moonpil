@@ -48,7 +48,7 @@ await withBrowser(async (page, pageErrors) => {
   check("다이어그램의 글자가 도형 안의 글자로 들어간다", elements.some((e) => e.type === "text" && e.containerId && e.text.includes("토크나이저")));
   check("Mermaid의 style로 준 색이 반영된다", elements.some((e) => e.type === "rectangle" && e.backgroundColor === "#a5d8ff"));
   check("그린 뒤의 모습을 이미지로 돌려준다", diagram.images.length === 1 && diagram.text.includes("This is the region now"));
-  check("다이어그램의 요소 id가 다른 것과 겹치지 않게 붙는다", elements.every((e) => /^pilgi-\d+-d\d+$/.test(e.id)), elements[0]?.id);
+  check("다이어그램의 요소 id가 다른 것과 겹치지 않게 붙는다", elements.every((e) => /^moonpil-\d+-d\d+$/.test(e.id)), elements[0]?.id);
 
   // ---- Mermaid로 그린 것을 고친다 (시나리오 B-9: 에이전트가 자기 다이어그램을 수정한다) ----
   const diagramRead = await callTool("read_region", { board, region: "all" });

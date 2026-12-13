@@ -100,7 +100,7 @@ export function handleAgentRequest(api: ExcalidrawImperativeAPI, request: DrawRe
 export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawRequest): DrawReply {
   const shapes = request.shapes ?? [];
   const all = api.getSceneElementsIncludingDeleted();
-  const prefix = `pilgi-${request.id}-`;
+  const prefix = `moonpil-${request.id}-`;
   const nameOf = (id: string) => shapes[Number(id.slice(prefix.length))]?.name;
   const already = all.filter((element) => element.id.startsWith(prefix) && /^\d+$/.test(element.id.slice(prefix.length)));
   if (already.length > 0) {
@@ -121,7 +121,7 @@ export function drawAgentShapes(api: ExcalidrawImperativeAPI, request: DrawReque
     strokeColor: strokeColor(shape.color, shape.around ? RED : BLACK),
     strokeWidth: 2,
     roughness: 1,
-    customData: { pilgi: "agent" },
+    customData: { moonpil: "agent" },
     ...styleProps(shape, shape.type),
   });
   /** 도형 안에 쓰는 글자의 색. 따로 안 줬으면, 바탕을 칠한 도형은 검정, 아니면 선과 같은 색. */

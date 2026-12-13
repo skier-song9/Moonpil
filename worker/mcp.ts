@@ -21,14 +21,14 @@ import { QUOTA_MESSAGE_FOR_AGENTS, isQuotaError } from "./quota";
 // 에이전트는 connect_board로 받은 보드 id를 도구를 부를 때마다 함께 보낸다.
 // 요청을 다루는 방식은 checks/mcp-image-check.mjs에서 Claude Code로 확인한 것과 같다.
 
-const SERVER_INSTRUCTIONS = `Pilgi is a drawing board the user keeps open in a browser, often on an iPad with a pen. The user sketches and writes by hand there, and you can look at it and draw on it.
+const SERVER_INSTRUCTIONS = `Moonpil is a drawing board the user keeps open in a browser, often on an iPad with a pen. The user sketches and writes by hand there, and you can look at it and draw on it.
 
-- When the user gives you a board code ("Pilgi 보드 K7M2-QX4P에 연결해줘", "connect to Pilgi board ..."), call connect_board. It returns a board id. Pass that id as \`board\` to every other Pilgi tool for the rest of the conversation.
+- When the user gives you a board code ("Moonpil 보드 K7M2-QX4P에 연결해줘", "connect to Moonpil board ..."), call connect_board. It returns a board id. Pass that id as \`board\` to every other Moonpil tool for the rest of the conversation.
 - When the user writes #name (for example #1, #설계 초안, #all), they mean a region of their board with that name. Call read_region to see it before you answer. #all is the whole board.
 - Handwriting only exists in the image, so read the image itself.
 - Before you draw for the first time in a conversation, call drawing_guide once. It explains layout, sizes, colors and how to connect shapes.
 - To mark up the user's work or draw shapes where you choose, call draw_shapes. To draw a whole flowchart or sequence diagram with automatic layout, call draw_diagram. To change or remove something that is already on the board, call edit_elements. Everything you draw appears on the user's board as normal shapes they can move and edit.
-- If you have no board id yet, ask the user to open the "Connect agent" panel on their Pilgi board and paste the sentence it shows.`;
+- If you have no board id yet, ask the user to open the "Connect agent" panel on their Moonpil board and paste the sentence it shows.`;
 
 interface ToolDefinition {
   name: string;
@@ -50,7 +50,7 @@ const TOOLS: ToolDefinition[] = [
   {
     name: "connect_board",
     description:
-      "Connect this conversation to the user's Pilgi board. Call this first, when the user gives you a Pilgi board code. Returns the board id to pass as `board` to the other Pilgi tools, and the regions on the board.",
+      "Connect this conversation to the user's Moonpil board. Call this first, when the user gives you a Moonpil board code. Returns the board id to pass as `board` to the other Moonpil tools, and the regions on the board.",
     inputSchema: {
       type: "object",
       properties: {
@@ -90,7 +90,7 @@ const TOOLS: ToolDefinition[] = [
   {
     name: "drawing_guide",
     description:
-      "How to draw well on a Pilgi board: layout, sizes, font sizes, colors, connecting shapes, marking up handwriting, and an example. Call this once per conversation, before your first draw_shapes or draw_diagram.",
+      "How to draw well on a Moonpil board: layout, sizes, font sizes, colors, connecting shapes, marking up handwriting, and an example. Call this once per conversation, before your first draw_shapes or draw_diagram.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -248,7 +248,7 @@ const failure = (value: string): ToolResult => ({ content: [{ type: "text", text
 const RATE_LIMITED = "Too many requests to this board in a short time, so this call was refused and nothing was changed. Wait about a minute, then try again.";
 
 const NO_BOARD =
-  "That board does not exist or has expired. Ask the user to open their Pilgi board, open the \"Connect agent\" panel and paste the sentence it shows.";
+  "That board does not exist or has expired. Ask the user to open their Moonpil board, open the \"Connect agent\" panel and paste the sentence it shows.";
 
 const EMPTY_BOARD =
   "The board is empty: nothing has been drawn on it yet, so there is no image. You can draw on it with region \"all\". Coordinates start at (0, 0), x grows to the right and y grows downward; the user's screen shows roughly 1200 x 700 units from there.";
@@ -366,20 +366,20 @@ async function connectBoard(env: Env, args: Record<string, unknown>): Promise<To
     board = await pairStub(env, code).resolve();
     if (!board) {
       return failure(
-        "That code is not valid or has expired (short codes last 10 minutes). Ask the user to open the \"Connect agent\" panel on their Pilgi board again and give you the new code.",
+        "That code is not valid or has expired (short codes last 10 minutes). Ask the user to open the \"Connect agent\" panel on their Moonpil board again and give you the new code.",
       );
     }
   } else {
-    return failure("That does not look like a Pilgi code. Ask the user to copy the sentence from the \"Connect agent\" panel on their Pilgi board.");
+    return failure("That does not look like a Moonpil code. Ask the user to copy the sentence from the \"Connect agent\" panel on their Moonpil board.");
   }
   const regions = await boardStub(env, board).regionList();
   if (!regions) return failure(NO_BOARD);
   if ("rateLimited" in regions) return failure(RATE_LIMITED);
   return text(
     [
-      "Connected to the user's Pilgi board.",
+      "Connected to the user's Moonpil board.",
       `Board id: ${board}`,
-      "Pass this id as `board` to every other Pilgi tool in this conversation.",
+      "Pass this id as `board` to every other Moonpil tool in this conversation.",
       "",
       describeRegions(regions),
       "",
@@ -550,7 +550,7 @@ async function handleMessage(env: Env, message: RpcMessage): Promise<unknown> {
       return ok({
         protocolVersion: typeof message.params?.protocolVersion === "string" ? message.params.protocolVersion : "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "pilgi", version: "0.1.0" },
+        serverInfo: { name: "moonpil", version: "0.1.0" },
         instructions: SERVER_INSTRUCTIONS,
       });
     case "ping":

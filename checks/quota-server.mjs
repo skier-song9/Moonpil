@@ -1,17 +1,17 @@
 // 보드 저장소의 무료 한도(하루 쓰기 행 등)를 다 썼을 때, 서버가 알리고 화면이 베타 안내를 띄우는가.
 //
 // 서버를 시험용 설정으로 켠다. QUOTA_TEST_FROM 시각(밀리초) 뒤로는 보드 저장소 쓰기가 한도 초과처럼 실패한다.
-// 그 시각을 이 확인에도 PILGI_QUOTA_FROM으로 알려 준다. 서버를 켠 뒤 1분 안에 돌린다.
+// 그 시각을 이 확인에도 MOONPIL_QUOTA_FROM으로 알려 준다. 서버를 켠 뒤 1분 안에 돌린다.
 //
 //   FROM=$(( $(date +%s) * 1000 + 90000 ))
 //   npx wrangler dev --port 8792 --var QUOTA_TEST_FROM:$FROM
-//   PILGI_URL=http://127.0.0.1:8792 PILGI_QUOTA_FROM=$FROM node checks/quota-server.mjs
+//   MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-server.mjs
 
 import { BASE, callTool, checker, drag, openNewBoard, serverElements, sleep, unexpectedErrors, waitForBoard, withBrowser } from "./lib.mjs";
 
-const from = Number(process.env.PILGI_QUOTA_FROM);
+const from = Number(process.env.MOONPIL_QUOTA_FROM);
 if (!from) {
-  console.log("PILGI_QUOTA_FROM이 없다. 파일 맨 위의 설명대로 서버를 켜고 돌린다.");
+  console.log("MOONPIL_QUOTA_FROM이 없다. 파일 맨 위의 설명대로 서버를 켜고 돌린다.");
   process.exit(1);
 }
 if (Date.now() > from - 30_000) {

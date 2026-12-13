@@ -5,8 +5,8 @@
 // 에이전트가 그 숫자를 맞히면 이미지가 모델에게 전달된 것이다.
 //
 // 실행:  node checks/mcp-image-check.mjs
-// 등록:  claude mcp add --transport http pilgi-check http://127.0.0.1:8787/mcp
-// 정리:  claude mcp remove pilgi-check
+// 등록:  claude mcp add --transport http moonpil-check http://127.0.0.1:8787/mcp
+// 정리:  claude mcp remove moonpil-check
 
 import http from "node:http";
 import zlib from "node:zlib";
@@ -135,7 +135,7 @@ function handle(msg) {
       return ok({
         protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "pilgi-check", version: "0.0.1" },
+        serverInfo: { name: "moonpil-check", version: "0.0.1" },
       });
     case "ping":
       return ok({});
@@ -183,6 +183,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`pilgi-check MCP 서버: http://127.0.0.1:${PORT}/mcp`);
+  console.log(`moonpil-check MCP 서버: http://127.0.0.1:${PORT}/mcp`);
   console.log("도구가 불릴 때마다 아래에 정답이 찍힌다. 끝내려면 Ctrl+C.");
 });

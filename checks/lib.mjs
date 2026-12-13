@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const BASE = process.env.PILGI_URL || "http://127.0.0.1:8788";
+export const BASE = process.env.MOONPIL_URL || "http://127.0.0.1:8788";
 const CHROME =
   process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -36,7 +36,7 @@ export function checker() {
 
 /** 설치된 Chrome을 화면 없이 띄운다. 평소 쓰는 프로필은 건드리지 않는다. */
 export async function withBrowser(run) {
-  const profile = mkdtempSync(join(tmpdir(), "pilgi-check-"));
+  const profile = mkdtempSync(join(tmpdir(), "moonpil-check-"));
   const browser = await puppeteer.launch({
     executablePath: CHROME,
     headless: true,

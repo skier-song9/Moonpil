@@ -1,4 +1,4 @@
-// 색 테마 확인: 화면에 Excalidraw의 보라·파랑이 남아 있지 않고 Pilgi의 초록이 쓰이는가.
+// 색 테마 확인: 화면에 Excalidraw의 보라·파랑이 남아 있지 않고 Moonpil의 초록이 쓰이는가.
 // 밝은 테마와 어두운 테마를 모두 본다.
 //
 // 먼저 서버를 켠다:  npm run dev
@@ -149,7 +149,7 @@ await withBrowser(async (page, pageErrors) => {
   await page.mouse.up();
   await deselect(page);
 
-  // 메뉴와 Pilgi 패널을 연 상태
+  // 메뉴와 Moonpil 패널을 연 상태
   await page.click(".main-menu-trigger");
   await sleep(300);
   if (shotDir) await page.screenshot({ path: join(shotDir, "theme-4-light-menu.png") });
@@ -202,7 +202,7 @@ await withBrowser(async (page, pageErrors) => {
   if (shotDir) await page.screenshot({ path: join(shotDir, "theme-9-dark-connect.png") });
   noBlue("어두운 테마: 에이전트 연결 패널에 파랑·보라가 없다", await countHues(page));
   const panelBackground = await page.$eval(".connect-panel", (element) => getComputedStyle(element).backgroundColor);
-  check("어두운 테마: Pilgi 패널도 어두운 바탕이 된다", panelBackground === "rgb(35, 35, 41)", panelBackground);
+  check("어두운 테마: Moonpil 패널도 어두운 바탕이 된다", panelBackground === "rgb(35, 35, 41)", panelBackground);
 
   const unexpected = unexpectedErrors(pageErrors);
   check("브라우저 콘솔에 오류가 없다", unexpected.length === 0, unexpected.slice(0, 3).join(" | "));

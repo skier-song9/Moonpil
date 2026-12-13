@@ -25,7 +25,7 @@ import {
 
 const shotDir = process.argv[2];
 const { check, finish } = checker();
-const work = mkdtempSync(join(tmpdir(), "pilgi-open-"));
+const work = mkdtempSync(join(tmpdir(), "moonpil-open-"));
 
 // ---- 시험용 파일 만들기 --------------------------------------------------------
 
@@ -85,7 +85,7 @@ writeFileSync(
   JSON.stringify({
     type: "excalidraw",
     version: 2,
-    source: "pilgi-check",
+    source: "moonpil-check",
     elements: [
       {
         id: "loaded-rect",

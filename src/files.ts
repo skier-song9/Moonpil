@@ -281,7 +281,7 @@ export class BoardFiles {
         setTimeout(() => this.sync(this.api.getSceneElements(), this.api.getFiles()), 2000);
       }
     } catch (error) {
-      console.warn("[pilgi] 이미지를 올리지 못했다", error);
+      console.warn("[moonpil] 이미지를 올리지 못했다", error);
     } finally {
       this.busy.delete(file.id);
     }

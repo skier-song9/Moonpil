@@ -1,5 +1,5 @@
 // Excalidraw의 글꼴을 public/fonts로 복사한다. 글꼴을 외부 CDN이 아니라
-// Pilgi 자신의 주소에서 내려주기 위해서다 (src/main.tsx의 EXCALIDRAW_ASSET_PATH).
+// Moonpil 자신의 주소에서 내려주기 위해서다 (src/main.tsx의 EXCALIDRAW_ASSET_PATH).
 import { cpSync, existsSync, rmSync } from "node:fs";
 
 const from = "node_modules/@excalidraw/excalidraw/dist/prod/fonts";

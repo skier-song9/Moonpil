@@ -5,7 +5,7 @@
 //   npm run build
 //   npx wrangler dev --port 8790 --persist-to .wrangler/state-expiry --var BOARD_TTL_MS:20000
 // 실행:
-//   PILGI_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
+//   MOONPIL_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
 
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,7 +24,7 @@ import {
 } from "./lib.mjs";
 
 const { check, finish } = checker();
-const work = mkdtempSync(join(tmpdir(), "pilgi-expiry-"));
+const work = mkdtempSync(join(tmpdir(), "moonpil-expiry-"));
 const downloads = join(work, "downloads");
 mkdirSync(downloads);
 

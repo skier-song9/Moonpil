@@ -17,7 +17,7 @@ const savedCount = (page) =>
   page.evaluate(
     () =>
       new Promise((resolve) => {
-        const request = indexedDB.open("pilgi", 1);
+        const request = indexedDB.open("moonpil", 1);
         request.onupgradeneeded = () => request.result.createObjectStore("library");
         request.onerror = () => resolve(-1);
         request.onsuccess = () => {
@@ -48,7 +48,7 @@ await withBrowser(async (page, pageErrors) => {
   // ---- 처음부터 가지고 시작하는 묶음 (public/libraries) ----
   const expected = readdirSync(new URL("../public/libraries", import.meta.url)).filter((name) => name.endsWith(".excalidrawlib"));
   const installedFiles = () =>
-    page.evaluate(() => JSON.parse(localStorage.getItem("pilgi:defaultLibraries") ?? "[]").map((key) => key.split("@")[0]));
+    page.evaluate(() => JSON.parse(localStorage.getItem("moonpil:defaultLibraries") ?? "[]").map((key) => key.split("@")[0]));
   const waitForDefaults = async () => {
     for (let i = 0; i < 60 && (await installedFiles()).length < expected.length; i++) await sleep(500);
     await sleep(1500); // 마지막 묶음이 저장될 때까지
@@ -69,7 +69,7 @@ await withBrowser(async (page, pageErrors) => {
   await page.evaluate(
     () =>
       new Promise((resolve) => {
-        const request = indexedDB.open("pilgi", 1);
+        const request = indexedDB.open("moonpil", 1);
         request.onsuccess = () => {
           const store = request.result.transaction("library", "readwrite").objectStore("library");
           const get = store.get("items");

@@ -26,11 +26,11 @@ await withBrowser(async (page, pageErrors) => {
   // 흉내 내는 동안에는 웹소켓도 이어지지 않는다.
   await page.evaluateOnNewDocument(() => {
     const Original = window.WebSocket;
-    window.__pilgiSockets = [];
+    window.__moonpilSockets = [];
     window.WebSocket = class extends Original {
       constructor(url, ...rest) {
-        super(window.__pilgiBlockSockets ? "ws://127.0.0.1:9/" : url, ...rest);
-        window.__pilgiSockets.push(this);
+        super(window.__moonpilBlockSockets ? "ws://127.0.0.1:9/" : url, ...rest);
+        window.__moonpilSockets.push(this);
       }
     };
   });
@@ -63,8 +63,8 @@ await withBrowser(async (page, pageErrors) => {
   await waitForBoard(page);
   fake = (request) => (new URL(request.url()).pathname.startsWith("/api/") ? CLOUDFLARE_429 : null);
   await page.evaluate(() => {
-    window.__pilgiBlockSockets = true;
-    window.__pilgiSockets.at(-1).close();
+    window.__moonpilBlockSockets = true;
+    window.__moonpilSockets.at(-1).close();
   });
   const banner = await page.waitForSelector(".quota-banner", { timeout: 15000 }).catch(() => null);
   check("쓰는 중에 한도가 다 차면 보드 위에 베타 안내가 뜨고 화면은 그대로다", isBeta(await banner?.evaluate((element) => element.textContent)) && (await page.$(".excalidraw canvas.interactive")) !== null);

@@ -22,11 +22,11 @@ await withBrowser(async (page, pageErrors) => {
   // 화면이 연 웹소켓을 붙잡아 두었다가 끊는다 (기기가 잠들었다 깨는 것처럼).
   await page.evaluateOnNewDocument(() => {
     const Original = window.WebSocket;
-    window.__pilgiSockets = [];
+    window.__moonpilSockets = [];
     window.WebSocket = class extends Original {
       constructor(...args) {
         super(...args);
-        window.__pilgiSockets.push(this);
+        window.__moonpilSockets.push(this);
       }
     };
   });
@@ -82,9 +82,9 @@ await withBrowser(async (page, pageErrors) => {
 
   // 연결을 끊었다가 다시 붙은 뒤 되돌린다.
   await page.bringToFront();
-  const before = await page.evaluate(() => window.__pilgiSockets.length);
-  await page.evaluate(() => window.__pilgiSockets.at(-1).close());
-  await page.waitForFunction((count) => window.__pilgiSockets.length > count, { timeout: 15000 }, before);
+  const before = await page.evaluate(() => window.__moonpilSockets.length);
+  await page.evaluate(() => window.__moonpilSockets.at(-1).close());
+  await page.waitForFunction((count) => window.__moonpilSockets.length > count, { timeout: 15000 }, before);
   await waitForBoard(page);
   await sleep(1500);
   await page.mouse.click(900, 600);

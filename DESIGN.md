@@ -1,6 +1,6 @@
-# Pilgi 디자인 시스템
+# Moonpil 디자인 시스템
 
-지금 단계의 원칙은 하나다. **화면의 모양과 배치는 Excalidraw와 같게 두고, 색만 Pilgi의 초록으로 바꾼다.** 글꼴, 크기, 둥근 모서리, 간격은 건드리지 않는다.
+지금 단계의 원칙은 하나다. **화면의 모양과 배치는 Excalidraw와 같게 두고, 색만 Moonpil의 초록으로 바꾼다.** 글꼴, 크기, 둥근 모서리, 간격은 건드리지 않는다.
 
 색은 모두 `src/theme.css` 한 파일에서 정한다. 다른 파일에는 색을 직접 적지 않는다.
 
@@ -8,33 +8,33 @@
 
 | 이름 | 색 | 흰 글자와의 대비 |
 |---|---|---|
-| `--pilgi-green-900` | `#1B5E20` | 7.9 |
-| `--pilgi-green-800` | `#2E7D32` | 5.1 |
-| `--pilgi-green-700` | `#388E3C` | 4.1 |
-| `--pilgi-green-600` | `#43A047` | 3.3 |
-| `--pilgi-green-500` | `#4CAF50` | 2.8 |
-| `--pilgi-green-300` | `#81C784` | 2.0 |
-| `--pilgi-green-200` | `#A5D6A7` | 1.6 |
-| `--pilgi-green-100` | `#C8E6C9` | 1.3 |
+| `--moonpil-green-900` | `#1B5E20` | 7.9 |
+| `--moonpil-green-800` | `#2E7D32` | 5.1 |
+| `--moonpil-green-700` | `#388E3C` | 4.1 |
+| `--moonpil-green-600` | `#43A047` | 3.3 |
+| `--moonpil-green-500` | `#4CAF50` | 2.8 |
+| `--moonpil-green-300` | `#81C784` | 2.0 |
+| `--moonpil-green-200` | `#A5D6A7` | 1.6 |
+| `--moonpil-green-100` | `#C8E6C9` | 1.3 |
 
 본문 크기의 글자는 대비가 4.5 이상이어야 읽기 편하다. 그래서 흰 글자를 얹는 바탕에는 800과 900만 쓴다. 700은 선과 테두리에, 600 이하는 바탕과 강조 표시에 쓴다.
 
 ## 역할
 
-Pilgi의 화면(`src/styles.css`)은 팔레트를 직접 쓰지 않고 아래 이름을 쓴다. 밝은 테마와 어두운 테마에서 값이 달라진다.
+Moonpil의 화면(`src/styles.css`)은 팔레트를 직접 쓰지 않고 아래 이름을 쓴다. 밝은 테마와 어두운 테마에서 값이 달라진다.
 
 | 이름 | 쓰는 곳 | 밝은 테마 | 어두운 테마 |
 |---|---|---|---|
-| `--pilgi-primary` | 주 버튼, 강조 글자 | 800 | 300 |
-| `--pilgi-primary-hover` | 주 버튼에 마우스를 올렸을 때 | `#256D29` (팔레트 밖) | 200 |
-| `--pilgi-primary-active` | 주 버튼을 누르고 있을 때 | 900 | 100 |
-| `--pilgi-on-primary` | 주 버튼 위의 글자 | 흰색 | `#121212` |
-| `--pilgi-primary-container` | 고른 항목의 바탕 | 100 | 900 |
-| `--pilgi-on-primary-container` | 그 위의 글자 | 900 | 100 |
-| `--pilgi-focus-ring` | 키보드 초점 테두리 | 200 | 600 |
-| `--pilgi-success` | "저장됨" 점 | 500 | 500 |
+| `--moonpil-primary` | 주 버튼, 강조 글자 | 800 | 300 |
+| `--moonpil-primary-hover` | 주 버튼에 마우스를 올렸을 때 | `#256D29` (팔레트 밖) | 200 |
+| `--moonpil-primary-active` | 주 버튼을 누르고 있을 때 | 900 | 100 |
+| `--moonpil-on-primary` | 주 버튼 위의 글자 | 흰색 | `#121212` |
+| `--moonpil-primary-container` | 고른 항목의 바탕 | 100 | 900 |
+| `--moonpil-on-primary-container` | 그 위의 글자 | 900 | 100 |
+| `--moonpil-focus-ring` | 키보드 초점 테두리 | 200 | 600 |
+| `--moonpil-success` | "저장됨" 점 | 500 | 500 |
 
-글자, 바탕, 테두리 같은 무채색(`--pilgi-text`, `--pilgi-surface`, `--pilgi-border` 등)과 경고색(`--pilgi-danger`)은 Excalidraw의 값을 따른다.
+글자, 바탕, 테두리 같은 무채색(`--moonpil-text`, `--moonpil-surface`, `--moonpil-border` 등)과 경고색(`--moonpil-danger`)은 Excalidraw의 값을 따른다.
 
 어두운 테마에서는 Excalidraw와 같은 방식으로 밝은 초록 바탕에 어두운 글자를 쓴다.
 
@@ -72,9 +72,9 @@ Excalidraw 버전을 올릴 때는 `npm run build`가 통과하는지와 `node c
 
 ## 로고와 마스코트
 
-마스코트는 펜을 쥔 초록 문어 **Muneo**다. 한 다리에는 빨간 펜을, 다른 다리 끝에는 펜촉을 들고 선을 긋는다. 빨간 펜은 에이전트가 보드에 표시할 때 쓰는 기본색(`#e03131`)과 같아서 "문어가 빨간 펜으로 첨삭해 준다"는 이야기가 된다.
+마스코트는 펜을 쥔 초록 문어 **문오(MoonO)**다. 한 다리에는 빨간 펜을, 다른 다리 끝에는 펜촉을 들고 선을 긋는다. 빨간 펜은 에이전트가 보드에 표시할 때 쓰는 기본색(`#e03131`)과 같아서 "문어가 빨간 펜으로 첨삭해 준다"는 이야기가 된다.
 
-원본 그림은 `brand/muneo-original.png`(1536×1024, 배경 `#F8F8F8`)에 둔다. 화면에 쓰는 세 파일은 이 원본에서 만든다.
+원본 그림은 `brand/moono-original.png`(1536×1024, 배경 `#F8F8F8`)에 둔다. 화면에 쓰는 세 파일은 이 원본에서 만든다.
 
 | 파일 | 크기 | 무엇을 담나 |
 |---|---|---|
