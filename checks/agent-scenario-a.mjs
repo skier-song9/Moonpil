@@ -152,6 +152,7 @@ await withBrowser(async (page, pageErrors) => {
   );
   check("영역 이미지를 올린 뒤로 그 안에서 바뀐 것이 없으면 빠진 획이 있다고 하지 않는다", !offlineRead.text.includes("changed after this picture"));
   // 화면이 영역을 올리기 전에 잠든 경우를 흉내 낸다: 요소는 서버에 갔지만 영역 이미지는 그 전의 것이다.
+  // 획은 영역 오른쪽 밖에서 시작해 왼쪽으로 그어 영역 안으로 들어온다. 펜 획의 x, y는 첫 점이다.
   const regionNow = await getJson(`/api/boards/${code}/regions/${frame.id}`);
   await sendElements(code, [
     {
@@ -160,13 +161,13 @@ await withBrowser(async (page, pageErrors) => {
       version: 2,
       versionNonce: 1,
       isDeleted: false,
-      x: regionNow.body.x + 50,
+      x: regionNow.body.x + regionNow.body.width + 30,
       y: regionNow.body.y + 50,
-      width: 20,
+      width: 80,
       height: 20,
       points: [
         [0, 0],
-        [20, 20],
+        [-80, 20],
       ],
       pressures: [],
       simulatePressure: true,
