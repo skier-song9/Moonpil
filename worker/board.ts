@@ -90,6 +90,13 @@ const MESSAGE_CHUNK_CHARS = 200_000;
 // 요소 하나의 JSON 길이 한도. 긴 필기 한 획도 이 안에 들어온다.
 const MAX_ELEMENT_CHARS = 1_000_000;
 
+// 저장 방식. 무료 플랜은 하루에 쓸 수 있는 행 수가 계정 전체에 정해져 있다(10만 행).
+// 요소를 하나씩 한 행에 쓰면 요소마다 행이 쓰이므로(색인까지 2행), 요소를 덩어리 몇 개에 나눠 담고
+// 화면이 보낸 묶음 하나마다 바뀐 덩어리만 다시 쓴다. 덩어리 하나는 행 하나다.
+// 새 요소는 마지막 덩어리에 들어가므로 보통은 한 묶음에 한 행이다. 덩어리가 크면 그만큼 매번 길게 다시 쓴다.
+// 저장을 미뤄 모으지는 않는다. 타이머가 걸려 있는 동안은 객체가 잠들지 못해 실행 시간(무료 하루 13,000 GB-s)이 계속 든다.
+const CHUNK_CHARS = 500_000;
+
 // 영역 하나를 올리는 요청의 본문 한도. 이미지(base64)와 요소 목록이 들어간다.
 const MAX_SNAPSHOT_CHARS = 1_900_000;
 const MAX_IMAGE_CHARS = 1_700_000;
@@ -153,13 +160,31 @@ export interface RegionSummary {
   updatedAt: number;
 }
 
+/** 메모리에 든 요소 하나. 저장할 때 다시 직렬화하지 않도록 JSON을 그대로 들고 있다. */
+interface HeldElement {
+  json: string;
+  version: number;
+  nonce: number;
+  /** 담긴 덩어리의 번호 (element_chunks.idx). */
+  chunk: number;
+}
+
+interface HeldChunk {
+  ids: Set<string>;
+  chars: number;
+}
+
 /**
  * 보드 하나 = Durable Object 하나.
- * 요소를 SQLite에 하나씩 저장하고, 열려 있는 화면들과 웹소켓으로 주고받는다.
+ * 요소를 덩어리 단위로 SQLite에 저장하고, 열려 있는 화면들과 웹소켓으로 주고받는다.
+ * 메모리에도 들고 있어서 읽을 때는 저장소를 다시 읽지 않는다.
  */
 export class Board extends DurableObject<Env> {
   private readonly sql: SqlStorage;
   private created: boolean | null = null;
+  /** 저장소에 있는 요소의 사본. 처음 필요할 때 읽는다 (잠들었다 깨면 다시 읽는다). */
+  private held: { elements: Map<string, HeldElement>; chunks: Map<number, HeldChunk> } | null = null;
+  private readonly dirtyChunks = new Set<number>();
   /** 화면의 답을 기다리는 요청들. 답이 오면 풀린다. */
   private readonly snapshotWaiters = new Map<string, () => void>();
   private readonly drawWaiters = new Map<number, (reply: DrawReply) => void>();
@@ -191,12 +216,12 @@ export class Board extends DurableObject<Env> {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     );
+    // 요소를 담은 덩어리. data는 요소 JSON의 배열이다.
+    // 정수 키라서 한 덩어리를 고쳐 쓸 때 색인 행이 따로 쓰이지 않는다.
     this.sql.exec(
-      `CREATE TABLE IF NOT EXISTS elements (
-         id TEXT PRIMARY KEY,
-         version INTEGER NOT NULL,
-         nonce INTEGER NOT NULL,
-         json TEXT NOT NULL
+      `CREATE TABLE IF NOT EXISTS element_chunks (
+         idx INTEGER PRIMARY KEY,
+         data TEXT NOT NULL
        )`,
     );
     this.sql.exec(
@@ -559,8 +584,11 @@ export class Board extends DurableObject<Env> {
       if (count >= MAX_REGIONS) return false;
     }
     const { image, mimeType, ...meta } = snapshot;
+    // 있는 행은 고쳐 쓴다. INSERT OR REPLACE는 지우고 새로 넣어서 색인까지 2행으로 세어진다.
     this.sql.exec(
-      "INSERT OR REPLACE INTO regions (id, name, meta, mime, image, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      `INSERT INTO regions (id, name, meta, mime, image, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, meta = excluded.meta, mime = excluded.mime,
+         image = excluded.image, updated_at = excluded.updated_at`,
       snapshot.id,
       snapshot.name,
       JSON.stringify(meta),
@@ -581,6 +609,88 @@ export class Board extends DurableObject<Env> {
     }
   }
 
+  // ---- 저장 ----------------------------------------------------------------
+
+  /** 처음 부르면 저장소에서 요소를 읽어 메모리에 올린다. */
+  private elements(): { elements: Map<string, HeldElement>; chunks: Map<number, HeldChunk> } {
+    if (this.held) return this.held;
+    const held = { elements: new Map<string, HeldElement>(), chunks: new Map<number, HeldChunk>() };
+    this.held = held;
+    for (const row of this.sql.exec("SELECT idx, data FROM element_chunks")) {
+      const idx = row.idx as number;
+      const chunk: HeldChunk = { ids: new Set(), chars: 0 };
+      held.chunks.set(idx, chunk);
+      for (const element of JSON.parse(row.data as string) as StoredElement[]) {
+        const json = JSON.stringify(element);
+        held.elements.set(element.id, { json, version: element.version, nonce: element.versionNonce, chunk: idx });
+        chunk.ids.add(element.id);
+        chunk.chars += json.length + 1;
+      }
+    }
+    this.migrateElementRows();
+    return held;
+  }
+
+  /** 요소를 한 행에 하나씩 쓰던 때의 보드를 덩어리로 옮긴다. */
+  private migrateElementRows(): void {
+    const old = this.sql
+      .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'elements'")
+      .toArray();
+    if (old.length === 0) return;
+    const rows = this.sql.exec("SELECT json FROM elements").toArray();
+    this.acceptElements(rows.map((row) => JSON.parse(row.json as string) as unknown));
+    this.sql.exec("DROP TABLE elements");
+  }
+
+  /** 요소를 덩어리에 넣는다. 마지막 덩어리에 자리가 없으면 새 덩어리를 연다. */
+  private place(id: string, element: HeldElement): void {
+    const chunks = this.held!.chunks;
+    let last = -1;
+    for (const idx of chunks.keys()) last = Math.max(last, idx);
+    const lastChunk = chunks.get(last);
+    let idx = last;
+    if (!lastChunk || (lastChunk.ids.size > 0 && lastChunk.chars + element.json.length + 1 > CHUNK_CHARS)) {
+      idx = last + 1;
+      chunks.set(idx, { ids: new Set(), chars: 0 });
+    }
+    const chunk = chunks.get(idx)!;
+    chunk.ids.add(id);
+    chunk.chars += element.json.length + 1;
+    element.chunk = idx;
+    this.dirtyChunks.add(idx);
+  }
+
+  /**
+   * 바뀐 덩어리를 지금 저장한다. 중간에 await가 없으므로 한꺼번에 쓰인다.
+   * 쓰다가 실패하면(저장 공간이 찼을 때 등) 메모리의 사본을 버려서, 다음에 저장소의 내용을 다시 읽게 한다.
+   */
+  private writeDirtyChunks(): void {
+    if (!this.held) return;
+    const { elements, chunks } = this.held;
+    try {
+      for (const idx of this.dirtyChunks) {
+        const chunk = chunks.get(idx);
+        if (!chunk || chunk.ids.size === 0) {
+          chunks.delete(idx);
+          this.sql.exec("DELETE FROM element_chunks WHERE idx = ?", idx);
+          continue;
+        }
+        const jsons: string[] = [];
+        for (const id of chunk.ids) jsons.push(elements.get(id)!.json);
+        this.sql.exec(
+          "INSERT INTO element_chunks (idx, data) VALUES (?, ?) ON CONFLICT(idx) DO UPDATE SET data = excluded.data",
+          idx,
+          `[${jsons.join(",")}]`,
+        );
+      }
+    } catch (error) {
+      this.held = null;
+      throw error;
+    } finally {
+      this.dirtyChunks.clear();
+    }
+  }
+
   // ---- 웹소켓 --------------------------------------------------------------
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
@@ -592,7 +702,7 @@ export class Board extends DurableObject<Env> {
       return;
     }
     if (message?.type === "elements" && Array.isArray(message.elements)) {
-      const accepted = this.mergeElements(message.elements);
+      const accepted = this.acceptElements(message.elements);
       if (accepted.length > 0) {
         this.broadcastElements(accepted, ws);
       }
@@ -657,9 +767,7 @@ export class Board extends DurableObject<Env> {
 
   private sendAllElements(ws: WebSocket): void {
     const jsons: string[] = [];
-    for (const row of this.sql.exec("SELECT json FROM elements")) {
-      jsons.push(row.json as string);
-    }
+    for (const element of this.elements().elements.values()) jsons.push(element.json);
     this.sendElements([ws], jsons);
     this.send(ws, { type: "ready" });
   }
@@ -679,31 +787,47 @@ export class Board extends DurableObject<Env> {
    * 들어온 요소 중 저장된 것보다 새로운 것만 받아들인다.
    * 규칙은 Excalidraw와 같다: version이 큰 쪽, 같으면 versionNonce가 작은 쪽이 이긴다.
    */
-  private mergeElements(incoming: unknown[]): StoredElement[] {
+  private acceptElements(incoming: unknown[]): StoredElement[] {
+    const { elements, chunks } = this.elements();
     const accepted: StoredElement[] = [];
     for (const candidate of incoming) {
       if (!isStoredElement(candidate)) continue;
       const elementJson = JSON.stringify(candidate);
       if (elementJson.length > MAX_ELEMENT_CHARS) continue;
 
-      const current = this.sql
-        .exec("SELECT version, nonce FROM elements WHERE id = ?", candidate.id)
-        .toArray()[0] as { version: number; nonce: number } | undefined;
+      const current = elements.get(candidate.id);
       const newer =
         !current ||
         candidate.version > current.version ||
         (candidate.version === current.version && candidate.versionNonce < current.nonce);
       if (!newer) continue;
 
-      this.sql.exec(
-        "INSERT OR REPLACE INTO elements (id, version, nonce, json) VALUES (?, ?, ?, ?)",
-        candidate.id,
-        candidate.version,
-        candidate.versionNonce,
-        elementJson,
-      );
+      if (current) {
+        const chunk = chunks.get(current.chunk)!;
+        chunk.chars += elementJson.length - current.json.length;
+        current.json = elementJson;
+        current.version = candidate.version;
+        current.nonce = candidate.versionNonce;
+        this.dirtyChunks.add(current.chunk);
+        // 획이 길어져 덩어리가 넘치면 이 요소를 다른 덩어리로 옮긴다.
+        if (chunk.chars > CHUNK_CHARS && chunk.ids.size > 1) {
+          chunk.ids.delete(candidate.id);
+          chunk.chars -= elementJson.length + 1;
+          this.place(candidate.id, current);
+        }
+      } else {
+        const element: HeldElement = {
+          json: elementJson,
+          version: candidate.version,
+          nonce: candidate.versionNonce,
+          chunk: -1,
+        };
+        elements.set(candidate.id, element);
+        this.place(candidate.id, element);
+      }
       accepted.push(candidate);
     }
+    if (accepted.length > 0) this.writeDirtyChunks();
     return accepted;
   }
 }
