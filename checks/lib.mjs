@@ -94,6 +94,20 @@ export function serverElements(code) {
   });
 }
 
+/** 메뉴의 "열기"를 눌러 파일을 고른다. */
+export async function openViaMenu(page, path) {
+  await page.click(".main-menu-trigger");
+  const [chooser] = await Promise.all([
+    page.waitForFileChooser({ timeout: 10000 }),
+    page.evaluate(() => {
+      const items = [...document.querySelectorAll(".dropdown-menu-item")];
+      const open = items.find((item) => ["열기", "Open"].includes(item.textContent.trim()));
+      open.click();
+    }),
+  ]);
+  await chooser.accept([path]);
+}
+
 export async function getJson(path) {
   const response = await fetch(`${BASE}${path}`);
   return { status: response.status, body: await response.json() };

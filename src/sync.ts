@@ -1,12 +1,14 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { DrawReply, DrawRequest } from "./agentDraw";
 
-export type SyncStatus = "connecting" | "connected" | "offline";
+export type SyncStatus = "connecting" | "connected" | "offline" | "expired";
 
 interface Handlers {
   /** 서버에서 온 요소. 화면의 요소와 합쳐야 한다. */
   onRemote(elements: ExcalidrawElement[]): void;
   onStatus(status: SyncStatus): void;
+  /** 보드가 서버에서 지워질 시각이 정해지거나 늦춰졌다. */
+  onExpiry(expiresAt: number): void;
   /** 에이전트가 영역을 읽으려 한다. 지금 화면을 서버에 올린 뒤 끝난다. */
   onSnapshotRequest(): Promise<void>;
   /** 에이전트가 보낸 도형을 그린다. */
@@ -16,6 +18,7 @@ interface Handlers {
 type ServerMessage =
   | { type: "elements"; elements: ExcalidrawElement[] }
   | { type: "ready" }
+  | { type: "expiry"; expiresAt: number }
   | { type: "snapshot-request"; id: string }
   | ({ type: "draw" } & DrawRequest);
 
@@ -27,6 +30,8 @@ const RETRY_MAX_MS = 10_000;
 const PING_EVERY_MS = 15_000;
 // ping을 보내고 이만큼 지나도 답이 없으면 연결이 죽은 것으로 본다.
 const PONG_GRACE_MS = 10_000;
+// 서버가 만료로 보드를 지우며 닫을 때의 코드 (worker/board.ts의 CLOSE_EXPIRED).
+const CLOSE_EXPIRED = 4404;
 
 /**
  * 보드 화면과 서버를 웹소켓으로 잇는다.
@@ -126,6 +131,8 @@ export class BoardSync {
         // 끊겨 있는 동안 그린 것, 서버에 아직 없는 것을 모두 보낸다.
         this.pending.clear();
         this.localChanged(this.getLocal());
+      } else if (message.type === "expiry") {
+        if (typeof message.expiresAt === "number") this.handlers.onExpiry(message.expiresAt);
       } else if (message.type === "snapshot-request") {
         const { id } = message;
         // 먼저 요소를 보내고, 영역 이미지를 올린 뒤에 끝났다고 알린다.
@@ -148,18 +155,52 @@ export class BoardSync {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (ws !== this.ws) return;
       this.ws = null;
       this.ready = false;
       if (this.stopped) return;
+      if (event.code === CLOSE_EXPIRED) {
+        this.expire();
+        return;
+      }
       this.handlers.onStatus("offline");
       const delay = Math.min(RETRY_MAX_MS, 500 * 2 ** this.retries);
       this.retries += 1;
-      this.retryTimer = setTimeout(() => this.connect(), delay);
+      this.retryTimer = setTimeout(() => void this.reconnect(), delay);
     };
 
     ws.onerror = () => ws.close();
+  }
+
+  /**
+   * 끊긴 뒤 다시 잇는다. 화면이 잠든 사이에 보드가 만료되었으면 웹소켓은 이유 없이 실패하므로,
+   * 처음 몇 번과 그 뒤 가끔은 보드가 아직 있는지 먼저 물어본다.
+   */
+  private async reconnect(): Promise<void> {
+    if (this.stopped) return;
+    if (this.retries <= 2 || this.retries % 5 === 0) {
+      try {
+        const response = await fetch(`/api/boards/${this.code}`);
+        if (response.status === 404) {
+          this.expire();
+          return;
+        }
+      } catch {
+        // 네트워크가 없다. 그냥 다시 시도한다.
+      }
+    }
+    if (!this.stopped) this.connect();
+  }
+
+  /** 보드가 서버에서 지워졌다. 다시 잇지 않는다. 화면의 내용은 그대로 두어 내보낼 수 있게 한다. */
+  private expire(): void {
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.ws = null;
+    this.handlers.onStatus("expired");
   }
 
   private sendMessage(ws: WebSocket, message: unknown): void {

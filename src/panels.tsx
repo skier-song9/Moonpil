@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { renameRegion, type RegionInfo } from "./regions";
 import type { SyncStatus } from "./sync";
-import { t } from "./i18n";
+import { lang, t } from "./i18n";
 
 // ---- 영역 메뉴 -----------------------------------------------------------------
 
@@ -224,13 +224,84 @@ export function ConnectMenu({ code, open, onToggle }: { code: string; open: bool
 
 // ---- 연결 상태 -----------------------------------------------------------------
 
-export function SyncBadge({ status }: { status: SyncStatus }) {
+/** 지워질 시각. 날짜와 시각을 적는다. */
+function formatExpiry(expiresAt: number): string {
+  return new Intl.DateTimeFormat(lang === "ko" ? "ko-KR" : "en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(expiresAt));
+}
+
+/** 남은 시간을 짧게 적는다. 한 시간이 넘으면 시간 단위로 올려서, 아니면 분 단위로. */
+function formatLeft(expiresAt: number, now: number): string {
+  const minutes = Math.max(0, Math.ceil((expiresAt - now) / 60_000));
+  if (minutes >= 60) return t("leftHours").replace("{n}", String(Math.floor(minutes / 60)));
+  return t("leftMinutes").replace("{n}", String(minutes));
+}
+
+export function SyncBadge({
+  status,
+  expiresAt,
+  open,
+  onToggle,
+}: {
+  status: SyncStatus;
+  expiresAt: number | null;
+  open: boolean;
+  onToggle(open: boolean): void;
+}) {
   const label =
-    status === "connected" ? t("statusConnected") : status === "connecting" ? t("statusConnecting") : t("statusOffline");
+    status === "connected"
+      ? t("statusConnected")
+      : status === "connecting"
+        ? t("statusConnecting")
+        : status === "expired"
+          ? t("statusExpired")
+          : t("statusOffline");
+  const showExpiry = expiresAt !== null && status !== "expired";
+  // 남은 시간이 바뀌어 보이도록 1분마다 다시 그린다.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!showExpiry) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [showExpiry, expiresAt]);
   return (
-    <div className={`sync-badge sync-${status}`} role="status">
-      <span className="sync-dot" aria-hidden="true" />
-      {label}
+    <div className="menu status-menu">
+      <button
+        className={`sync-badge sync-${status}`}
+        role="status"
+        onClick={() => onToggle(!open)}
+        aria-expanded={open}
+      >
+        <span className="sync-dot" aria-hidden="true" />
+        {label}
+        {showExpiry && (
+          <span className="sync-expiry">{formatLeft(expiresAt, now)}</span>
+        )}
+      </button>
+      {open && (
+        <div className="panel status-panel">
+          <h2>{t("expiryTitle")}</h2>
+          <p className="panel-help">{t("expiryHelp")}</p>
+          {showExpiry && (
+            <p className="expiry-time">{t("expiryAt").replace("{time}", formatExpiry(expiresAt))}</p>
+          )}
+          <p className="panel-help">{t("expiryKeep")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 열어 둔 사이에 보드가 만료되었을 때. 화면의 내용은 남아 있으니 내보내라고 알린다. */
+export function ExpiredBanner() {
+  return (
+    <div className="expired-banner" role="alert">
+      {t("expiredBanner")}
     </div>
   );
 }

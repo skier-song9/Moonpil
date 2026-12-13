@@ -3,7 +3,7 @@ import type { ExcalidrawImperativeAPI, LibraryItems } from "@excalidraw/excalidr
 import defaultLibraries from "virtual:pilgi-libraries";
 
 // 라이브러리(자주 쓰는 도형 묶음)를 이 브라우저에 저장한다.
-// 보드가 아니라 기기에 딸린 것이다. 보드는 12시간 뒤 사라지지만 라이브러리는 남는다.
+// 보드가 아니라 기기에 딸린 것이다. 보드는 24시간 뒤 사라지지만 라이브러리는 남는다.
 // 묶음 하나가 수 MB일 수 있어서 localStorage가 아니라 IndexedDB를 쓴다.
 
 const DATABASE = "pilgi";
