@@ -96,6 +96,44 @@ body,
   color: var(--pilgi-danger);
 }
 
+.guide {
+  width: min(560px, 100%);
+  margin-top: 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--pilgi-border);
+  border-radius: 12px;
+  background: var(--pilgi-surface);
+  text-align: left;
+}
+
+.guide h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.guide ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.guide li {
+  margin: 12px 0;
+}
+
+.guide p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
+
+.guide-note {
+  color: var(--pilgi-text-muted);
+  font-size: 13px;
+}
+
+.guide-example {
+  font-style: italic;
+}
+
 .lang-switch {
   margin-top: 24px;
   border: 0;

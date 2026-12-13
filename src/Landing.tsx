@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { lang, switchLang, t } from "./i18n";
+import { CopyLine } from "./panels";
 
 export default function Landing() {
   const [creating, setCreating] = useState(false);
@@ -28,6 +29,27 @@ export default function Landing() {
         {creating ? t("creating") : t("newBoard")}
       </button>
       {failed && <p className="error">{t("createFailed")}</p>}
+
+      {/* 처음 쓰는 사람을 위한 안내 (F14). 등록은 한 번, 그 뒤로는 보드마다 연결 문장을 붙여넣는다. */}
+      <section className="guide">
+        <h2>{t("guideTitle")}</h2>
+        <ol>
+          <li>
+            <p>{t("guideStep1")}</p>
+            <CopyLine code value={`claude mcp add --scope user --transport http pilgi ${location.origin}/mcp`} />
+            <p className="guide-note">{t("guideStep1Note")}</p>
+          </li>
+          <li>
+            <p>{t("guideStep2")}</p>
+          </li>
+          <li>
+            <p>{t("guideStep3")}</p>
+            <p className="guide-example">{t("guideExample")}</p>
+          </li>
+        </ol>
+        <p className="guide-note">{t("guideExpiry")}</p>
+      </section>
+
       <button className="lang-switch" onClick={() => switchLang(lang === "ko" ? "en" : "ko")}>
         {lang === "ko" ? "English" : "한국어"}
       </button>

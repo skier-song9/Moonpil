@@ -20,6 +20,15 @@ const shotDir = process.argv[2];
 const { check, finish } = checker();
 
 await withBrowser(async (page, pageErrors) => {
+  // 첫 화면의 쓰는 법: 이 서버 주소로 된 등록 명령과 #이름 안내 (F14).
+  await page.goto(BASE, { waitUntil: "networkidle0" });
+  const guide = await page.$eval(".guide", (element) => element.textContent).catch(() => "");
+  check(
+    "첫 화면에 이 서버 주소로 된 등록 명령과 #이름 안내가 있다",
+    guide.includes(`claude mcp add --scope user --transport http pilgi ${BASE}/mcp`) && guide.includes("#all"),
+    guide.slice(0, 60),
+  );
+
   const code = await openNewBoard(page);
   check("새 보드가 만들어지고 서버와 연결된다", /^[a-z0-9]{24}$/.test(code), code);
 

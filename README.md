@@ -36,6 +36,33 @@ claude mcp add --scope user --transport http pilgi http://127.0.0.1:8788/mcp
 
 그다음부터는 보드 화면의 "에이전트 연결"을 눌러 나오는 문장을 새 Claude Code 대화에 붙여넣거나 입력한다. 연결한 뒤에는 `#1에서 고칠 곳을 빨간 원으로 표시해줘`처럼 `#영역이름`으로 말한다.
 
+## 배포 (Cloudflare)
+
+무료 플랜 계정 하나에 화면, Worker, Durable Object가 모두 올라간다(PRD D6). 처음 한 번 로그인한다.
+
+```
+npx wrangler login
+npm run deploy
+```
+
+`npm run deploy`는 타입 검사와 빌드를 한 뒤 `wrangler deploy`를 부른다. 끝나면 `https://pilgi.<계정의 하위 도메인>.workers.dev` 주소가 찍힌다. 배포 전에 무엇이 올라가는지만 보려면 `npm run build && npx wrangler deploy --dry-run`을 쓴다.
+
+배포한 뒤에 볼 것 (로컬에서는 확인할 수 없는 것들이다):
+
+1. **요청 한도 설정이 무료 플랜에서 되는가.** `wrangler.jsonc`의 `ratelimits`(접속한 곳마다의 한도, F16)가 무료 플랜에서 되는지 문서에 없다. 배포가 이것 때문에 실패하면 그 항목을 빼고 다시 배포한다. 코드는 설정이 없으면 제한하지 않고 돈다.
+2. **에이전트 등록.** 로컬 서버를 `pilgi`라는 이름으로 등록해 두었다면 먼저 지우거나(`claude mcp remove --scope user pilgi`) 로컬 쪽 이름을 바꾼다. 그다음 배포한 주소로 등록한다. 첫 화면의 "쓰는 법"에 그 주소의 명령이 나온다.
+   ```
+   claude mcp add --scope user --transport http pilgi https://<배포한 주소>/mcp
+   ```
+3. **확인 스크립트.** 배포한 주소를 `PILGI_URL`로 주고 `browser-smoke`, `browser-regions`, `browser-open`, `agent-scenario-a`, `agent-scenario-b`를 돌린다. 만든 보드는 24시간 뒤 지워지지만 그동안 무료 한도를 쓴다. `server-limits`(보드에 60 MB쯤 올린다)와 `browser-expiry`(짧은 만료가 필요하다)는 배포한 곳에서 돌리지 않는다.
+   ```
+   PILGI_URL=https://<배포한 주소> node checks/browser-smoke.mjs
+   ```
+4. **iPad와 Mac으로 시나리오 A, B.** 보드는 iPad Safari에서 펜으로, Claude Code는 Mac에서. PRD §11의 6단계가 끝나는 기준이다.
+5. **CPU 시간.** 무료 플랜의 Worker는 요청 하나에 CPU 10 ms까지다. 영역 이미지를 돌려주는 MCP 요청이 가장 무겁다(Mac에서 잰 직렬화는 1 ms 안팎). Cloudflare 대시보드의 Workers → pilgi → Metrics에서 CPU 시간과 오류를 본다. Durable Object는 문서상 요청 하나에 30초까지다.
+6. **만료.** 보드 하나를 만들어 두고 다음 날(25시간 뒤) 그 주소를 연다. "만료된 보드"가 나오면 알람이 돈 것이다.
+7. **사용량.** 대시보드의 Durable Objects 사용량에서 하루 쓰기 행(10만), 요청(10만)을 며칠 본다(PRD §10의 4번).
+
 ## 확인
 
 ```
@@ -59,7 +86,7 @@ PILGI_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
 
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
 
-- `browser-smoke.mjs` 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
+- `browser-smoke.mjs` 첫 화면에 등록 명령과 사용법이 있는지, 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
 - `webkit-toolbar.swift` Safari의 엔진(WebKit)에서 숫자 단축키로 도구를 바꾸면 툴바 아이콘이 따라 칠해지는지 본다. Chrome에서는 나지 않는 Safari 버그를 막아 둔 것을 지킨다. macOS에서만 돈다. 실행 방법은 파일 맨 위에 있다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
 - `browser-open.mjs` 메뉴의 "열기"로 이미지를 넣으면 서버에 저장되고 영역 이미지에 들어가는지, 저장한 보드 파일이 열리는지 본다.
