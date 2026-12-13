@@ -109,6 +109,9 @@ body,
 
 .sync-badge {
   display: flex;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   align-items: center;
   gap: 6px;
   height: 36px;
@@ -118,6 +121,41 @@ body,
   color: var(--pilgi-text-muted);
   font-size: 13px;
   white-space: nowrap;
+}
+
+.sync-expiry {
+  margin-left: 2px;
+  opacity: 0.8;
+}
+
+.sync-expiry::before {
+  content: "· ";
+}
+
+.expiry-time {
+  margin: 8px 10px 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.expired-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--pilgi-danger);
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.sync-expired .sync-dot {
+  background: var(--pilgi-danger);
 }
 
 .sync-dot {
@@ -328,7 +366,8 @@ body,
   padding: 14px;
 }
 
-.connect-panel h2 {
+.connect-panel h2,
+.status-panel h2 {
   margin: 4px 10px 0;
   font-size: 14px;
 }

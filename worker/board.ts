@@ -27,6 +27,8 @@ interface DrawReply {
 type ServerMessage =
   | { type: "elements"; elements: StoredElement[] }
   | { type: "ready" }
+  /** 보드가 서버에서 지워질 시각. 연결할 때와, 사용해서 늦춰질 때 보낸다. */
+  | { type: "expiry"; expiresAt: number }
   /** 지금 화면의 영역을 바로 올려 달라는 요청. 끝나면 snapshot-done이 온다. */
   | { type: "snapshot-request"; id: string }
   /** 에이전트가 보낸 도형을 화면에 그려 달라는 요청. 끝나면 draw-done이 온다. */
@@ -96,6 +98,15 @@ const MAX_ELEMENT_CHARS = 1_000_000;
 // 새 요소는 마지막 덩어리에 들어가므로 보통은 한 묶음에 한 행이다. 덩어리가 크면 그만큼 매번 길게 다시 쓴다.
 // 저장을 미뤄 모으지는 않는다. 타이머가 걸려 있는 동안은 객체가 잠들지 못해 실행 시간(무료 하루 13,000 GB-s)이 계속 든다.
 const CHUNK_CHARS = 500_000;
+
+// 보드 만료. 마지막으로 쓴 뒤 이만큼 지나면 보드를 서버에서 지운다 (F11, D5).
+const BOARD_TTL_MS = 24 * 60 * 60 * 1000;
+// 만료 시각을 쓸 때마다 저장소에 한 행, 알람에 한 행이 쓰인다. 그래서 쓸 때마다 늦추지 않고,
+// 남은 시간이 만료 시간보다 짧아졌을 때만 이만큼 더 넉넉하게 늦춘다. 보드는 마지막 사용 뒤
+// 24시간에서 25시간 사이에 지워진다. 계속 쓰는 동안 한 시간에 두 행이다.
+const EXPIRY_SLACK_RATIO = 1 / 24;
+// 만료로 닫을 때 화면에 보내는 닫힘 코드. 화면은 이것을 보고 다시 연결하지 않는다.
+const CLOSE_EXPIRED = 4404;
 
 // 영역 하나를 올리는 요청의 본문 한도. 이미지(base64)와 요소 목록이 들어간다.
 const MAX_SNAPSHOT_CHARS = 1_900_000;
@@ -182,6 +193,8 @@ interface HeldChunk {
 export class Board extends DurableObject<Env> {
   private readonly sql: SqlStorage;
   private created: boolean | null = null;
+  /** 저장해 둔 만료 시각. 처음 필요할 때 읽는다. */
+  private expiresAt: number | null = null;
   /** 저장소에 있는 요소의 사본. 처음 필요할 때 읽는다 (잠들었다 깨면 다시 읽는다). */
   private held: { elements: Map<string, HeldElement>; chunks: Map<number, HeldChunk> } | null = null;
   private readonly dirtyChunks = new Set<number>();
@@ -262,15 +275,19 @@ export class Board extends DurableObject<Env> {
       String(Date.now()),
     );
     this.created = true;
+    this.touch();
   }
 
   isCreated(): boolean {
-    return this.exists();
+    if (!this.exists()) return false;
+    this.touch();
+    return true;
   }
 
   /** 영역 목록. 화면이 열려 있으면 방금 만든 영역까지 들어오도록 먼저 새로 올리게 한다. */
   async regionList(): Promise<RegionSummary[] | null> {
     if (!this.exists()) return null;
+    this.touch();
     await this.requestSnapshot();
     return this.listRegions();
   }
@@ -283,6 +300,7 @@ export class Board extends DurableObject<Env> {
     name: string,
   ): Promise<RegionRead | { notFound: true; regions: RegionSummary[] } | { empty: true; live: boolean } | null> {
     if (!this.exists()) return null;
+    this.touch();
     const live = await this.requestSnapshot();
     const id = this.findRegionId(name);
     const region = id ? this.readRegion(id) : null;
@@ -317,6 +335,7 @@ export class Board extends DurableObject<Env> {
   /** 에이전트가 영역에 도형을 그린다. */
   async draw(name: string, action: AgentAction): Promise<DrawResult | null> {
     if (!this.exists()) return null;
+    this.touch();
     await this.requestSnapshot();
     const regionId = this.findRegionId(name);
     // 빈 보드에는 보드 전체의 스냅샷이 없다. 그래도 그릴 수는 있어야 한다 (기준점은 캔버스의 (0, 0)).
@@ -447,9 +466,11 @@ export class Board extends DurableObject<Env> {
     if (!this.exists()) {
       return json({ error: "board_not_found" }, 404);
     }
+    // 보드를 열거나 영역·이미지를 올리는 것도 사용이다.
+    this.touch();
 
     if (path === "/" && request.method === "GET") {
-      return json({ ok: true });
+      return json({ ok: true, expiresAt: this.currentExpiry() });
     }
 
     if (path === "/ws") {
@@ -460,6 +481,7 @@ export class Board extends DurableObject<Env> {
       this.ctx.acceptWebSocket(pair[1]);
       pair[1].serializeAttachment({ connectedAt: Date.now() });
       this.sendAllElements(pair[1]);
+      this.send(pair[1], { type: "expiry", expiresAt: this.currentExpiry() });
       // 보드가 닫혀 있는 동안 에이전트가 맡긴 그림을 넘긴다.
       this.sendPendingDraws(pair[1]);
       return new Response(null, { status: 101, webSocket: pair[0] });
@@ -542,6 +564,63 @@ export class Board extends DurableObject<Env> {
     }
 
     return json({ error: "not_found" }, 404);
+  }
+
+  // ---- 만료 ----------------------------------------------------------------
+
+  private ttl(): number {
+    const override = Number(this.env.BOARD_TTL_MS);
+    return Number.isFinite(override) && override > 0 ? override : BOARD_TTL_MS;
+  }
+
+  private currentExpiry(): number {
+    if (this.expiresAt === null) {
+      const row = this.sql.exec("SELECT value FROM meta WHERE key = 'expiresAt'").toArray()[0];
+      this.expiresAt = row ? Number(row.value) : 0;
+    }
+    return this.expiresAt;
+  }
+
+  /**
+   * 보드를 썼다. 만료 시각이 마지막 사용 뒤 TTL보다 이르면 늦추고 알람을 다시 건다.
+   * 늦춘 시각은 열려 있는 화면에 알린다.
+   */
+  private touch(): void {
+    const ttl = this.ttl();
+    const now = Date.now();
+    if (this.currentExpiry() >= now + ttl) return;
+    const expiresAt = now + ttl + Math.round(ttl * EXPIRY_SLACK_RATIO);
+    this.sql.exec(
+      "INSERT INTO meta (key, value) VALUES ('expiresAt', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      String(expiresAt),
+    );
+    this.expiresAt = expiresAt;
+    void this.ctx.storage.setAlarm(expiresAt);
+    for (const ws of this.ctx.getWebSockets()) this.send(ws, { type: "expiry", expiresAt });
+  }
+
+  /** 만료 시각이 되면 보드를 지운다. 그 사이에 썼으면 다시 건다. */
+  async alarm(): Promise<void> {
+    if (!this.exists()) return;
+    const expiresAt = this.currentExpiry();
+    if (expiresAt > Date.now()) {
+      await this.ctx.storage.setAlarm(expiresAt);
+      return;
+    }
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(CLOSE_EXPIRED, "board expired");
+      } catch {
+        // 이미 닫혔다.
+      }
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    // 메모리에 든 것도 버린다. 같은 코드로 다시 들어오면 없는 보드로 본다.
+    this.created = null;
+    this.expiresAt = null;
+    this.held = null;
+    this.dirtyChunks.clear();
   }
 
   // ---- 영역 ----------------------------------------------------------------
@@ -701,9 +780,19 @@ export class Board extends DurableObject<Env> {
     } catch {
       return;
     }
+    // 만료로 지워진 뒤에 늦게 도착한 메시지다.
+    if (!this.exists()) {
+      try {
+        ws.close(CLOSE_EXPIRED, "board expired");
+      } catch {
+        // 이미 닫혔다.
+      }
+      return;
+    }
     if (message?.type === "elements" && Array.isArray(message.elements)) {
       const accepted = this.acceptElements(message.elements);
       if (accepted.length > 0) {
+        this.touch();
         this.broadcastElements(accepted, ws);
       }
     } else if (message?.type === "snapshot-done" && typeof message.id === "string") {
