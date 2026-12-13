@@ -59,6 +59,8 @@ export interface RegionRead extends RegionSnapshot {
   /** 이미지의 왼쪽 위가 좌표로 어디인지. 이름 붙은 영역은 늘 (0, 0)이고, 보드 전체만 달라질 수 있다. */
   offsetX: number;
   offsetY: number;
+  /** 이 이미지를 그린 뒤에 보드의 요소가 바뀌었다. 화면이 닫혀 있을 때만 본다. */
+  newerChanges: boolean;
 }
 
 export type DrawResult =
@@ -186,6 +188,8 @@ export interface RegionElement {
 
 /** 화면이 올려 둔 영역 하나. 이미지를 뺀 부분이다. */
 export interface RegionMeta {
+  /** 화면의 시계로 이 영역을 그린 시각. 이 항목이 생기기 전에 올라온 영역에는 없다. */
+  takenAt?: number;
   id: string;
   name: string;
   x: number;
@@ -216,8 +220,19 @@ interface HeldElement {
   json: string;
   version: number;
   nonce: number;
+  /** 화면의 시계로 마지막으로 바뀐 시각 (Excalidraw의 updated). */
+  updated: number;
+  /** 캔버스에서 차지하는 상자. 회전은 무시한 대강의 범위다. */
+  box: Box;
   /** 담긴 덩어리의 번호 (element_chunks.idx). */
   chunk: number;
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 interface HeldChunk {
@@ -356,7 +371,8 @@ export class Board extends DurableObject<Env> {
     // 보드에 아무것도 없으면 보드 전체의 이미지도 없다. 없는 영역과는 다르게 알려 준다.
     if (!region && id === WHOLE_BOARD_ID) return { empty: true, live };
     if (!region) return { notFound: true, regions: this.listRegions() };
-    if (id !== WHOLE_BOARD_ID) return { ...region, live, offsetX: 0, offsetY: 0 };
+    const newerChanges = !live && this.changedSince(region, id === WHOLE_BOARD_ID);
+    if (id !== WHOLE_BOARD_ID) return { ...region, live, offsetX: 0, offsetY: 0, newerChanges };
     // 보드 전체를 감싸는 상자는 내용이 늘면 왼쪽 위로도 커진다. 그때마다 좌표의 기준이 바뀌면
     // 에이전트가 앞서 쓰던 좌표가 틀어지므로, 기준점은 처음 정한 자리에 둔다.
     // 대신 이미지의 왼쪽 위가 그 기준에서 어디인지를 함께 알려 준다.
@@ -369,7 +385,30 @@ export class Board extends DurableObject<Env> {
       live,
       offsetX,
       offsetY,
+      newerChanges,
     };
+  }
+
+  /**
+   * 영역 이미지를 그린 뒤에 그 영역 안의 요소가 바뀌었는가. 화면은 손을 멈춘 뒤에야 영역을 올리므로,
+   * 그 전에 화면이 잠들면 마지막 몇 획이 이미지에 없을 수 있다. 두 시각 모두 같은 화면의 시계다.
+   * 화면은 바뀌지 않은 영역을 다시 올리지 않으므로, 영역 밖에서 바뀐 것은 세지 않는다.
+   */
+  private changedSince(region: RegionMeta, wholeBoard: boolean): boolean {
+    if (region.takenAt === undefined) return false;
+    const after = region.takenAt + 1000;
+    for (const element of this.elements().elements.values()) {
+      if (element.updated <= after) continue;
+      if (wholeBoard) return true;
+      const box = element.box;
+      const overlaps =
+        box.x <= region.x + region.width &&
+        box.x + box.width >= region.x &&
+        box.y <= region.y + region.height &&
+        box.y + box.height >= region.y;
+      if (overlaps) return true;
+    }
+    return false;
   }
 
   /** 보드 전체(#all)의 좌표 기준점. 처음 읽거나 그릴 때 정하고, 그 뒤로는 바꾸지 않는다. */
@@ -794,7 +833,14 @@ export class Board extends DurableObject<Env> {
       held.chunks.set(idx, chunk);
       for (const element of JSON.parse(row.data as string) as StoredElement[]) {
         const json = JSON.stringify(element);
-        held.elements.set(element.id, { json, version: element.version, nonce: element.versionNonce, chunk: idx });
+        held.elements.set(element.id, {
+          json,
+          version: element.version,
+          nonce: element.versionNonce,
+          updated: updatedOf(element),
+          box: boxOf(element),
+          chunk: idx,
+        });
         chunk.ids.add(element.id);
         chunk.chars += json.length + 1;
       }
@@ -1015,6 +1061,8 @@ export class Board extends DurableObject<Env> {
         current.json = elementJson;
         current.version = candidate.version;
         current.nonce = candidate.versionNonce;
+        current.updated = updatedOf(candidate);
+        current.box = boxOf(candidate);
         this.dirtyChunks.add(current.chunk);
         // 획이 길어져 덩어리가 넘치면 이 요소를 다른 덩어리로 옮긴다.
         if (chunk.chars > CHUNK_CHARS && chunk.ids.size > 1) {
@@ -1027,6 +1075,8 @@ export class Board extends DurableObject<Env> {
           json: elementJson,
           version: candidate.version,
           nonce: candidate.versionNonce,
+          updated: updatedOf(candidate),
+          box: boxOf(candidate),
           chunk: -1,
         };
         elements.set(candidate.id, element);
@@ -1086,6 +1136,20 @@ function elementIds(values: unknown[]): string[] {
     if (typeof id === "string" && id.length <= 100) ids.push(id);
   }
   return ids;
+}
+
+function boxOf(element: StoredElement): Box {
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+  const x = number(element.x);
+  const y = number(element.y);
+  const width = number(element.width);
+  const height = number(element.height);
+  // 선과 화살표는 너비나 높이가 음수일 수 있다.
+  return { x: Math.min(x, x + width), y: Math.min(y, y + height), width: Math.abs(width), height: Math.abs(height) };
+}
+
+function updatedOf(element: StoredElement): number {
+  return typeof element.updated === "number" && Number.isFinite(element.updated) ? element.updated : 0;
 }
 
 function isStoredElement(value: unknown): value is StoredElement {
@@ -1173,6 +1237,7 @@ function parseSnapshot(value: unknown): RegionSnapshot | null {
     elements.push(clean);
   }
   return {
+    ...(isFiniteNumber(input.takenAt) ? { takenAt: input.takenAt } : {}),
     id: input.id,
     name: input.name,
     x: input.x as number,

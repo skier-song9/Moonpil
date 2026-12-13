@@ -12,6 +12,7 @@ import {
   drag,
   getJson,
   openNewBoard,
+  REGION_UPLOAD_WAIT_MS,
   sleep,
   unexpectedErrors,
   waitForBoard,
@@ -50,7 +51,7 @@ await withBrowser(async (page, pageErrors) => {
   await drag(page, "f", 280, 180, 580, 440);
   await drag(page, "f", 700, 190, 960, 430);
   await page.keyboard.press("Escape");
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   if (shotDir) await page.screenshot({ path: join(shotDir, "regions-1-created.png") });
 
   let regions = await regionsByName(code);
@@ -112,7 +113,7 @@ await withBrowser(async (page, pageErrors) => {
   check("영역 메뉴에 #이름이 나온다", menu.includes("#설계 초안") && menu.includes("#db"), menu.join(" / "));
   await page.click(".region-menu .top-button");
 
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   if (shotDir) await page.screenshot({ path: join(shotDir, "regions-2-renamed.png") });
   regions = await regionsByName(code);
   check(
@@ -125,7 +126,7 @@ await withBrowser(async (page, pageErrors) => {
   const before = (await regionsByName(code)).get("db");
   await drag(page, "r", 780, 270, 860, 330);
   await page.keyboard.press("Escape");
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   const after = (await regionsByName(code)).get("db");
   check(
     "영역 안에 새로 그리면 요소 목록이 갱신된다",
@@ -137,14 +138,14 @@ await withBrowser(async (page, pageErrors) => {
   await page.keyboard.press("v");
   await page.mouse.click(700, 300);
   await page.keyboard.press("Backspace");
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   regions = await regionsByName(code);
   check("영역을 지우면 서버에서도 사라진다", !regions.has("db") && regions.has("설계 초안"), [...regions.keys()].join(", "));
 
   // 새로고침해도 이름이 유지되고, 영역이 다시 번호로 바뀌지 않는다.
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForBoard(page);
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   regions = await regionsByName(code);
   check("새로고침해도 영역 이름이 그대로다", regions.has("설계 초안") && regions.has("all") && regions.size === 2, [...regions.keys()].join(", "));
 
@@ -157,7 +158,7 @@ await withBrowser(async (page, pageErrors) => {
   }
   await drag(page, "f", 240, 500, 1240, 780);
   await page.keyboard.press("Escape");
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   regions = await regionsByName(code);
   const big = regions.get("1");
   const bigDetail = big ? (await getJson(`/api/boards/${code}/regions/${big.id}`)).body : null;

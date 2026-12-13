@@ -10,6 +10,10 @@ const CHROME =
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// 화면은 요소가 바뀐 뒤 4초 동안 손을 멈추면 영역 이미지를 서버에 올린다 (src/regions.ts의 SNAPSHOT_QUIET_MS).
+// 미리 올려 둔 영역을 서버에서 바로 읽는 확인은 이만큼 기다린다.
+export const REGION_UPLOAD_WAIT_MS = 6000;
+
 /** 통과와 실패를 찍고, 끝에 실패가 있으면 종료 코드 1로 끝낸다. */
 export function checker() {
   const failures = [];
@@ -106,6 +110,23 @@ export async function openViaMenu(page, path) {
     }),
   ]);
   await chooser.accept([path]);
+}
+
+/** 다른 화면이 보낸 것처럼 요소를 서버에 보내고 연결을 닫는다. */
+export function sendElements(code, elements) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${BASE.replace(/^http/, "ws")}/api/boards/${code}/ws`);
+    ws.onerror = () => reject(new Error("웹소켓 연결 실패"));
+    ws.onmessage = (event) => {
+      if (typeof event.data === "string" && event.data.includes('"type":"ready"')) {
+        ws.send(JSON.stringify({ type: "elements", elements }));
+        setTimeout(() => {
+          ws.close();
+          resolve();
+        }, 500);
+      }
+    };
+  });
 }
 
 export async function getJson(path) {
