@@ -27,6 +27,8 @@ interface DrawReply {
 type ServerMessage =
   | { type: "elements"; elements: StoredElement[] }
   | { type: "ready" }
+  /** 받은 요소 중 저장하지 못한 것. full은 보드가 가득 찬 것, rate는 너무 자주 보낸 것이다. */
+  | { type: "rejected"; ids: string[]; reason: "full" | "rate" }
   /** 보드가 서버에서 지워질 시각. 연결할 때와, 사용해서 늦춰질 때 보낸다. */
   | { type: "expiry"; expiresAt: number }
   /** 지금 화면의 영역을 바로 올려 달라는 요청. 끝나면 snapshot-done이 온다. */
@@ -108,14 +110,52 @@ const EXPIRY_SLACK_RATIO = 1 / 24;
 // 만료로 닫을 때 화면에 보내는 닫힘 코드. 화면은 이것을 보고 다시 연결하지 않는다.
 const CLOSE_EXPIRED = 4404;
 
+// 크기 한도 (F16). 글자 수로 센다. 내용이 거의 ASCII(JSON, base64)라서 바이트 수와 같다.
+// 보드 전체: 요소, 영역 이미지, 이미지 파일을 모두 더한 것.
+const MAX_BOARD_CHARS = 25_000_000;
+// 요소 전체. 펜 필기와 도형이다.
+const MAX_ELEMENTS_CHARS = 10_000_000;
 // 영역 하나를 올리는 요청의 본문 한도. 이미지(base64)와 요소 목록이 들어간다.
 const MAX_SNAPSHOT_CHARS = 1_900_000;
 const MAX_IMAGE_CHARS = 1_700_000;
 const MAX_REGION_ELEMENTS = 5_000;
-const MAX_REGIONS = 200;
+// 이름 붙은 영역의 수. 보드 전체(#all)는 세지 않는다. src/regions.ts의 MAX_REGIONS와 같아야 한다.
+const MAX_REGIONS = 30;
 // 보드에 놓인 이미지 파일 하나의 한도(data URL의 글자 수)와 개수.
 const MAX_FILE_CHARS = 1_900_000;
-const MAX_FILES = 60;
+const MAX_FILES = 100;
+
+// 요청 횟수 한도 (F16). 보드 하나가 계정 전체의 무료 한도를 혼자 다 쓰지 못하게 한다.
+// 메모리에만 두어 행을 쓰지 않는다. 객체가 잠들면 처음으로 돌아가지만, 계속 보내는 동안에는 잠들지 않는다.
+// 사람이 쓰는 빠르기의 몇 배로 잡았다. 펜으로 빠르게 쓸 때 화면이 보내는 묶음은 1초에 2~3개다.
+const ELEMENT_MESSAGES = { burst: 300, perSecond: 3 };
+// 영역 이미지와 이미지 파일 올리기.
+const UPLOADS = { burst: 60, perSecond: 1 };
+// 에이전트의 도구 호출 (영역 목록·읽기, 그리기). 그린 뒤 결과를 돌려줄 때도 하나로 센다.
+const AGENT_CALLS = { burst: 60, perSecond: 1 };
+
+/** 처음에 burst만큼 쓸 수 있고, 1초에 perSecond만큼 다시 찬다. */
+class Bucket {
+  private tokens: number;
+  private last = Date.now();
+  constructor(private readonly limit: { burst: number; perSecond: number }) {
+    this.tokens = limit.burst;
+  }
+  take(): boolean {
+    const now = Date.now();
+    this.tokens = Math.min(this.limit.burst, this.tokens + ((now - this.last) / 1000) * this.limit.perSecond);
+    this.last = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+}
+
+/** 에이전트의 도구 호출이 너무 잦아 거절했다. */
+export interface RateLimited {
+  rateLimited: true;
+}
+const RATE_LIMITED: RateLimited = { rateLimited: true };
 const IMAGE_MIME_TYPES = new Set([
   "image/png",
   "image/jpeg",
@@ -198,6 +238,11 @@ export class Board extends DurableObject<Env> {
   /** 저장소에 있는 요소의 사본. 처음 필요할 때 읽는다 (잠들었다 깨면 다시 읽는다). */
   private held: { elements: Map<string, HeldElement>; chunks: Map<number, HeldChunk> } | null = null;
   private readonly dirtyChunks = new Set<number>();
+  /** 영역과 이미지 파일의 크기 (id → 글자 수). 보드 전체의 크기를 셀 때 쓴다. 처음 필요할 때 읽는다. */
+  private sizes: { regions: Map<string, number>; files: Map<string, number> } | null = null;
+  private readonly elementMessages = new Bucket(ELEMENT_MESSAGES);
+  private readonly uploads = new Bucket(UPLOADS);
+  private readonly agentCalls = new Bucket(AGENT_CALLS);
   /** 화면의 답을 기다리는 요청들. 답이 오면 풀린다. */
   private readonly snapshotWaiters = new Map<string, () => void>();
   private readonly drawWaiters = new Map<number, (reply: DrawReply) => void>();
@@ -285,8 +330,9 @@ export class Board extends DurableObject<Env> {
   }
 
   /** 영역 목록. 화면이 열려 있으면 방금 만든 영역까지 들어오도록 먼저 새로 올리게 한다. */
-  async regionList(): Promise<RegionSummary[] | null> {
+  async regionList(): Promise<RegionSummary[] | RateLimited | null> {
     if (!this.exists()) return null;
+    if (!this.agentCalls.take()) return RATE_LIMITED;
     this.touch();
     await this.requestSnapshot();
     return this.listRegions();
@@ -298,8 +344,11 @@ export class Board extends DurableObject<Env> {
    */
   async regionRead(
     name: string,
-  ): Promise<RegionRead | { notFound: true; regions: RegionSummary[] } | { empty: true; live: boolean } | null> {
+  ): Promise<
+    RegionRead | { notFound: true; regions: RegionSummary[] } | { empty: true; live: boolean } | RateLimited | null
+  > {
     if (!this.exists()) return null;
+    if (!this.agentCalls.take()) return RATE_LIMITED;
     this.touch();
     const live = await this.requestSnapshot();
     const id = this.findRegionId(name);
@@ -333,8 +382,9 @@ export class Board extends DurableObject<Env> {
   }
 
   /** 에이전트가 영역에 도형을 그린다. */
-  async draw(name: string, action: AgentAction): Promise<DrawResult | null> {
+  async draw(name: string, action: AgentAction): Promise<DrawResult | RateLimited | null> {
     if (!this.exists()) return null;
+    if (!this.agentCalls.take()) return RATE_LIMITED;
     this.touch();
     await this.requestSnapshot();
     const regionId = this.findRegionId(name);
@@ -494,6 +544,7 @@ export class Board extends DurableObject<Env> {
       return json({ id: fileRoute[1], mimeType: row.mime, dataURL: row.data, created: row.created });
     }
     if (fileRoute && request.method === "PUT") {
+      if (!this.uploads.take()) return json({ error: "rate_limited" }, 429);
       const body = (await readJson(request, MAX_FILE_CHARS + 1_000)) as Record<string, unknown> | null;
       const mimeType = body?.mimeType;
       const dataURL = body?.dataURL;
@@ -506,10 +557,11 @@ export class Board extends DurableObject<Env> {
       ) {
         return json({ error: "bad_request" }, 400);
       }
-      const known = this.sql.exec("SELECT 1 FROM files WHERE id = ?", fileRoute[1]).toArray().length > 0;
-      if (!known) {
-        const count = this.sql.exec("SELECT COUNT(*) AS n FROM files").one().n as number;
-        if (count >= MAX_FILES) return json({ error: "too_many_files" }, 409);
+      const files = this.sizeTable().files;
+      const previous = files.get(fileRoute[1]);
+      if (previous === undefined && files.size >= MAX_FILES) return json({ error: "too_many_files" }, 409);
+      if (this.boardChars() - (previous ?? 0) + dataURL.length > MAX_BOARD_CHARS) {
+        return json({ error: "board_full" }, 413);
       }
       const created = isFiniteNumber(body?.created) ? Math.round(body.created as number) : Date.now();
       this.sql.exec(
@@ -519,6 +571,7 @@ export class Board extends DurableObject<Env> {
         dataURL,
         created,
       );
+      files.set(fileRoute[1], dataURL.length);
       return json({ ok: true });
     }
 
@@ -553,13 +606,14 @@ export class Board extends DurableObject<Env> {
       return json(meta);
     }
     if (regionRoute && request.method === "PUT") {
+      if (!this.uploads.take()) return json({ error: "rate_limited" }, 429);
       const snapshot = parseSnapshot(await readJson(request, MAX_SNAPSHOT_CHARS));
       if (!snapshot || snapshot.id !== decodeURIComponent(regionRoute[1])) {
         return json({ error: "bad_request" }, 400);
       }
-      if (!this.saveRegion(snapshot)) {
-        return json({ error: "too_many_regions" }, 409);
-      }
+      const refused = this.saveRegion(snapshot);
+      if (refused === "too_many_regions") return json({ error: refused }, 409);
+      if (refused === "board_full") return json({ error: refused }, 413);
       return json({ ok: true });
     }
 
@@ -620,6 +674,7 @@ export class Board extends DurableObject<Env> {
     this.created = null;
     this.expiresAt = null;
     this.held = null;
+    this.sizes = null;
     this.dirtyChunks.clear();
   }
 
@@ -656,13 +711,19 @@ export class Board extends DurableObject<Env> {
     };
   }
 
-  private saveRegion(snapshot: RegionSnapshot): boolean {
-    const known = this.sql.exec("SELECT 1 FROM regions WHERE id = ?", snapshot.id).toArray().length > 0;
-    if (!known) {
-      const count = this.sql.exec("SELECT COUNT(*) AS n FROM regions").one().n as number;
-      if (count >= MAX_REGIONS) return false;
+  /** 영역을 저장한다. 한도에 걸리면 그 이유를 돌려준다. */
+  private saveRegion(snapshot: RegionSnapshot): "too_many_regions" | "board_full" | null {
+    const regions = this.sizeTable().regions;
+    const previous = regions.get(snapshot.id);
+    if (previous === undefined && snapshot.id !== WHOLE_BOARD_ID) {
+      let named = 0;
+      for (const id of regions.keys()) if (id !== WHOLE_BOARD_ID) named += 1;
+      if (named >= MAX_REGIONS) return "too_many_regions";
     }
     const { image, mimeType, ...meta } = snapshot;
+    const metaJson = JSON.stringify(meta);
+    const size = metaJson.length + image.length;
+    if (this.boardChars() - (previous ?? 0) + size > MAX_BOARD_CHARS) return "board_full";
     // 있는 행은 고쳐 쓴다. INSERT OR REPLACE는 지우고 새로 넣어서 색인까지 2행으로 세어진다.
     this.sql.exec(
       `INSERT INTO regions (id, name, meta, mime, image, updated_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -670,12 +731,13 @@ export class Board extends DurableObject<Env> {
          image = excluded.image, updated_at = excluded.updated_at`,
       snapshot.id,
       snapshot.name,
-      JSON.stringify(meta),
+      metaJson,
       mimeType,
       image,
       Date.now(),
     );
-    return true;
+    regions.set(snapshot.id, size);
+    return null;
   }
 
   private pruneRegions(present: string[]): void {
@@ -684,8 +746,39 @@ export class Board extends DurableObject<Env> {
     for (const row of stored) {
       if (!keep.has(row.id as string)) {
         this.sql.exec("DELETE FROM regions WHERE id = ?", row.id as string);
+        this.sizes?.regions.delete(row.id as string);
       }
     }
+  }
+
+  // ---- 크기 ----------------------------------------------------------------
+
+  private sizeTable(): { regions: Map<string, number>; files: Map<string, number> } {
+    if (this.sizes) return this.sizes;
+    const sizes = { regions: new Map<string, number>(), files: new Map<string, number>() };
+    for (const row of this.sql.exec("SELECT id, LENGTH(meta) + LENGTH(image) AS n FROM regions")) {
+      sizes.regions.set(row.id as string, row.n as number);
+    }
+    for (const row of this.sql.exec("SELECT id, LENGTH(data) AS n FROM files")) {
+      sizes.files.set(row.id as string, row.n as number);
+    }
+    this.sizes = sizes;
+    return sizes;
+  }
+
+  private elementsChars(): number {
+    let total = 0;
+    for (const chunk of this.elements().chunks.values()) total += chunk.chars;
+    return total;
+  }
+
+  /** 보드 전체의 크기: 요소, 영역, 이미지 파일. */
+  private boardChars(): number {
+    const { regions, files } = this.sizeTable();
+    let total = this.elementsChars();
+    for (const size of regions.values()) total += size;
+    for (const size of files.values()) total += size;
+    return total;
   }
 
   // ---- 저장 ----------------------------------------------------------------
@@ -717,7 +810,8 @@ export class Board extends DurableObject<Env> {
       .toArray();
     if (old.length === 0) return;
     const rows = this.sql.exec("SELECT json FROM elements").toArray();
-    this.acceptElements(rows.map((row) => JSON.parse(row.json as string) as unknown));
+    // 이미 저장되어 있던 것이므로 크기 한도로 거르지 않는다.
+    this.acceptElements(rows.map((row) => JSON.parse(row.json as string) as unknown), false);
     this.sql.exec("DROP TABLE elements");
   }
 
@@ -790,11 +884,17 @@ export class Board extends DurableObject<Env> {
       return;
     }
     if (message?.type === "elements" && Array.isArray(message.elements)) {
-      const accepted = this.acceptElements(message.elements);
+      if (!this.elementMessages.take()) {
+        // 너무 자주 보낸다. 저장하지 않고, 화면이 나중에 다시 보내게 알린다.
+        this.send(ws, { type: "rejected", ids: elementIds(message.elements), reason: "rate" });
+        return;
+      }
+      const { accepted, rejected } = this.acceptElements(message.elements);
       if (accepted.length > 0) {
         this.touch();
         this.broadcastElements(accepted, ws);
       }
+      if (rejected.length > 0) this.send(ws, { type: "rejected", ids: rejected, reason: "full" });
     } else if (message?.type === "snapshot-done" && typeof message.id === "string") {
       this.snapshotWaiters.get(message.id)?.();
       this.snapshotWaiters.delete(message.id);
@@ -876,11 +976,19 @@ export class Board extends DurableObject<Env> {
    * 들어온 요소 중 저장된 것보다 새로운 것만 받아들인다.
    * 규칙은 Excalidraw와 같다: version이 큰 쪽, 같으면 versionNonce가 작은 쪽이 이긴다.
    */
-  private acceptElements(incoming: unknown[]): StoredElement[] {
+  private acceptElements(
+    incoming: unknown[],
+    enforceLimits = true,
+  ): { accepted: StoredElement[]; rejected: string[] } {
     const { elements, chunks } = this.elements();
     const accepted: StoredElement[] = [];
-    for (const candidate of incoming) {
-      if (!isStoredElement(candidate)) continue;
+    const rejected: string[] = [];
+    // 한도는 늘어나는 것만 막는다. 지운 요소는 작게 줄여 저장하므로(slimDeleted), 지우면 자리가 난다.
+    let elementsTotal = enforceLimits ? this.elementsChars() : 0;
+    let boardTotal = enforceLimits ? this.boardChars() : 0;
+    for (const incomingElement of incoming) {
+      if (!isStoredElement(incomingElement)) continue;
+      const candidate = incomingElement.isDeleted === true ? slimDeleted(incomingElement) : incomingElement;
       const elementJson = JSON.stringify(candidate);
       if (elementJson.length > MAX_ELEMENT_CHARS) continue;
 
@@ -890,6 +998,16 @@ export class Board extends DurableObject<Env> {
         candidate.version > current.version ||
         (candidate.version === current.version && candidate.versionNonce < current.nonce);
       if (!newer) continue;
+
+      const growth = elementJson.length - (current ? current.json.length : -1);
+      if (enforceLimits && growth > 0) {
+        if (elementsTotal + growth > MAX_ELEMENTS_CHARS || boardTotal + growth > MAX_BOARD_CHARS) {
+          rejected.push(candidate.id);
+          continue;
+        }
+      }
+      elementsTotal += growth;
+      boardTotal += growth;
 
       if (current) {
         const chunk = chunks.get(current.chunk)!;
@@ -917,8 +1035,57 @@ export class Board extends DurableObject<Env> {
       accepted.push(candidate);
     }
     if (accepted.length > 0) this.writeDirtyChunks();
-    return accepted;
+    return { accepted, rejected };
   }
+}
+
+// 지운 요소에 남기는 항목. Excalidraw는 지운 요소를 내용 그대로 남겨 두는데(지운 획의 점까지),
+// 서버는 "지워졌다"는 것과 병합에 필요한 값만 있으면 된다. 줄이지 않으면 지워도 보드 크기가 줄지 않고,
+// 지운 표시만 붙인 요소로 크기 한도를 피해 갈 수도 있다.
+const KEPT_WHEN_DELETED = [
+  "id",
+  "type",
+  "version",
+  "versionNonce",
+  "isDeleted",
+  "updated",
+  "index",
+  "x",
+  "y",
+  "width",
+  "height",
+  "angle",
+  "seed",
+  "frameId",
+  "containerId",
+  "fileId",
+  "groupIds",
+] as const;
+
+/** 지운 요소를 병합과 화면 복원에 필요한 만큼만 남긴다. 화면은 지운 요소를 그리지 않는다. */
+function slimDeleted(element: StoredElement): StoredElement {
+  const slim: Record<string, unknown> = {};
+  for (const key of KEPT_WHEN_DELETED) if (key in element) slim[key] = element[key];
+  // 선과 펜 획은 점이 있어야 화면이 읽을 수 있다. 점 하나만 남긴다.
+  if (Array.isArray(element.points)) slim.points = [[0, 0]];
+  if (Array.isArray(element.pressures)) slim.pressures = [];
+  if (typeof element.text === "string") {
+    slim.text = "";
+    slim.originalText = "";
+  }
+  // 묶음 id가 지나치게 길면 버린다 (보통은 몇 개다).
+  if (JSON.stringify(slim.groupIds ?? []).length > 1_000) slim.groupIds = [];
+  return slim as StoredElement;
+}
+
+/** 거절한 묶음의 요소 id. 화면이 다시 보낼 것을 고르는 데 쓴다. */
+function elementIds(values: unknown[]): string[] {
+  const ids: string[] = [];
+  for (const value of values) {
+    const id = (value as { id?: unknown } | null)?.id;
+    if (typeof id === "string" && id.length <= 100) ids.push(id);
+  }
+  return ids;
 }
 
 function isStoredElement(value: unknown): value is StoredElement {

@@ -15,7 +15,7 @@ import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from
 import { handleAgentRequest } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
 import { LIBRARY_RETURN_PATH, installDefaultLibraries, libraryAdapter, rememberBoard } from "./library";
-import { ConnectMenu, ExpiredBanner, RegionMenu, SyncBadge } from "./panels";
+import { ConnectMenu, ExpiredBanner, FullBanner, RegionMenu, SyncBadge } from "./panels";
 import { excalidrawLangCode, lang, switchLang, t, type Lang } from "./i18n";
 
 type BoardState = "checking" | "ok" | "missing" | "error";
@@ -25,6 +25,7 @@ export default function BoardPage({ code }: { code: string }) {
   const [status, setStatus] = useState<SyncStatus>("connecting");
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [full, setFull] = useState(false);
   const [regions, setRegions] = useState<RegionInfo[]>([]);
   const [openMenu, setOpenMenu] = useState<"regions" | "connect" | "status" | null>(null);
   const syncRef = useRef<BoardSync | null>(null);
@@ -73,8 +74,8 @@ export default function BoardPage({ code }: { code: string }) {
 
   useEffect(() => {
     if (boardState !== "ok" || !api) return;
-    const snapshots = new RegionSnapshots(code, api);
-    const files = new BoardFiles(code, api);
+    const snapshots = new RegionSnapshots(code, api, () => setFull(true));
+    const files = new BoardFiles(code, api, () => setFull(true));
     const sync = new BoardSync(code, {
       onRemote: (remote) => {
         const merged = reconcileElements(
@@ -100,6 +101,7 @@ export default function BoardPage({ code }: { code: string }) {
         }
       },
       onExpiry: setExpiresAt,
+      onBoardFull: () => setFull(true),
       onSnapshotRequest: () => {
         ensureRegionNames(api);
         return snapshots.runNow();
@@ -215,6 +217,7 @@ export default function BoardPage({ code }: { code: string }) {
         </MainMenu>
       </Excalidraw>
       {status === "expired" && <ExpiredBanner />}
+      {status !== "expired" && full && <FullBanner onClose={() => setFull(false)} />}
       <input
         ref={fileInputRef}
         className="file-input"

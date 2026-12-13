@@ -243,6 +243,9 @@ interface ToolResult {
 const text = (value: string): ToolResult => ({ content: [{ type: "text", text: value }] });
 const failure = (value: string): ToolResult => ({ content: [{ type: "text", text: value }], isError: true });
 
+// 보드 하나에 도구 호출이 너무 잦을 때 (worker/board.ts의 AGENT_CALLS).
+const RATE_LIMITED = "Too many requests to this board in a short time, so this call was refused and nothing was changed. Wait about a minute, then try again.";
+
 const NO_BOARD =
   "That board does not exist or has expired. Ask the user to open their Pilgi board, open the \"Connect agent\" panel and paste the sentence it shows.";
 
@@ -365,6 +368,7 @@ async function connectBoard(env: Env, args: Record<string, unknown>): Promise<To
   }
   const regions = await boardStub(env, board).regionList();
   if (!regions) return failure(NO_BOARD);
+  if ("rateLimited" in regions) return failure(RATE_LIMITED);
   return text(
     [
       "Connected to the user's Pilgi board.",
@@ -383,6 +387,7 @@ async function listRegions(env: Env, args: Record<string, unknown>): Promise<Too
   if (!board) return failure(NO_BOARD);
   const regions = await boardStub(env, board).regionList();
   if (!regions) return failure(NO_BOARD);
+  if ("rateLimited" in regions) return failure(RATE_LIMITED);
   return text(describeRegions(regions));
 }
 
@@ -392,6 +397,7 @@ async function readRegion(env: Env, args: Record<string, unknown>): Promise<Tool
   if (typeof args.region !== "string" || args.region.trim() === "") return failure("`region` is required.");
   const result = await boardStub(env, board).regionRead(args.region);
   if (!result) return failure(NO_BOARD);
+  if ("rateLimited" in result) return failure(RATE_LIMITED);
   if ("notFound" in result) {
     return failure(`There is no region named "${args.region}" on the board.\n${describeRegions(result.regions)}`);
   }
@@ -451,7 +457,7 @@ async function describeDraw(
       if (args.preview === false) return text(lines.join("\n"));
       // 그린 뒤의 모습을 돌려줘서, 에이전트가 겹치거나 어긋난 곳을 보고 고칠 수 있게 한다.
       const after = await boardStub(env, board).regionRead(result.region);
-      if (!after || "notFound" in after || "empty" in after) return text(lines.join("\n"));
+      if (!after || "notFound" in after || "empty" in after || "rateLimited" in after) return text(lines.join("\n"));
       lines.push("", "This is the region now. Check it for overlaps, clipped text and anything covering the user's work, and fix problems with edit_elements.", "");
       return {
         content: [
@@ -474,6 +480,7 @@ async function runAction(
   if (typeof action === "string") return failure(action);
   const result = await boardStub(env, board).draw(args.region, action);
   if (!result) return failure(NO_BOARD);
+  if ("rateLimited" in result) return failure(RATE_LIMITED);
   return describeDraw(env, board, args, result, action.kind);
 }
 
