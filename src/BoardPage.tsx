@@ -78,9 +78,25 @@ export default function BoardPage({ code }: { code: string }) {
     const files = new BoardFiles(code, api, () => setFull(true));
     const sync = new BoardSync(code, {
       onRemote: (remote) => {
+        const local = api.getSceneElementsIncludingDeleted();
+        const localById = new Map(local.map((element) => [element.id, element]));
+        // 서버는 지운 요소를 내용 없이 줄여 저장한다(F16). 그것이 이 화면의 요소를 덮으면, 되돌리기로
+        // 살린 획이 점 하나로 돌아온다. 화면에 같은 요소가 있으면 그 내용에 "지웠다"는 것만 얹는다.
+        const fuller = remote.map((element) => {
+          const mine = localById.get(element.id);
+          if (!element.isDeleted || !mine) return element;
+          return {
+            ...mine,
+            version: element.version,
+            versionNonce: element.versionNonce,
+            isDeleted: true,
+            updated: element.updated,
+            index: element.index ?? mine.index,
+          };
+        });
         const merged = reconcileElements(
-          api.getSceneElementsIncludingDeleted(),
-          restoreElements(remote, null) as RemoteExcalidrawElement[],
+          local,
+          restoreElements(fuller, null) as RemoteExcalidrawElement[],
           api.getAppState(),
         );
         // 서버에서 온 변경은 되돌리기(undo) 기록에 넣지 않는다.
