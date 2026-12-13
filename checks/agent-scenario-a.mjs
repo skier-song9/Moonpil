@@ -11,8 +11,10 @@ import {
   callTool,
   checker,
   drag,
+  getJson,
   mcp,
   openNewBoard,
+  sendElements,
   serverElements,
   sleep,
   unexpectedErrors,
@@ -148,6 +150,31 @@ await withBrowser(async (page, pageErrors) => {
     "보드가 닫혀 있어도 마지막 내용을 읽을 수 있고, 닫혀 있다고 알려 준다",
     !offlineRead.isError && offlineRead.images.length === 1 && offlineRead.text.includes("not open on any device"),
   );
+  check("영역 이미지를 올린 뒤로 그 안에서 바뀐 것이 없으면 빠진 획이 있다고 하지 않는다", !offlineRead.text.includes("changed after this picture"));
+  // 화면이 영역을 올리기 전에 잠든 경우를 흉내 낸다: 요소는 서버에 갔지만 영역 이미지는 그 전의 것이다.
+  const regionNow = await getJson(`/api/boards/${code}/regions/${frame.id}`);
+  await sendElements(code, [
+    {
+      id: "late-stroke",
+      type: "freedraw",
+      version: 2,
+      versionNonce: 1,
+      isDeleted: false,
+      x: regionNow.body.x + 50,
+      y: regionNow.body.y + 50,
+      width: 20,
+      height: 20,
+      points: [
+        [0, 0],
+        [20, 20],
+      ],
+      pressures: [],
+      simulatePressure: true,
+      updated: Date.now() + 5000,
+    },
+  ]);
+  const staleRead = await callTool("read_region", { board, region: "1" });
+  check("영역 이미지를 올린 뒤에 그 안이 바뀌었으면 최근 획이 빠졌을 수 있다고 알린다", staleRead.text.includes("changed after this picture"));
   const queued = await callTool("draw_shapes", { board, region: "1", shapes: [{ type: "text", x: 20, y: 200, text: "나중에 보임" }] });
   check("보드가 닫혀 있으면 그림을 맡아 두었다고 답한다", !queued.isError && queued.text.includes("not open on any device"), queued.text.slice(0, 80));
 

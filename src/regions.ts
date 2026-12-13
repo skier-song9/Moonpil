@@ -40,6 +40,8 @@ export interface RegionElement {
 }
 
 export interface RegionSnapshot {
+  /** 이 화면의 시계로 그린 시각. 서버가 요소의 updated와 견주어, 그 뒤에 바뀐 것이 있는지 본다. */
+  takenAt: number;
   id: string;
   name: string;
   /** 캔버스 좌표계에서 영역의 위치와 크기. */
@@ -65,7 +67,12 @@ const MAX_IMAGE_SIDE = 1568;
 // 서버가 한 행에 담을 수 있는 크기에 맞춘 한도 (base64로 늘어나기 전의 바이트).
 const MAX_IMAGE_BYTES = 1_200_000;
 const WHOLE_BOARD_PADDING = 24;
-const SNAPSHOT_DELAY_MS = 1000;
+// 영역 이미지를 미리 올려 두는 것은 화면이 꺼지거나 잠들었을 때를 위한 것이다. 화면이 열려 있으면
+// 에이전트가 읽을 때 그 순간의 영역을 새로 받아 가므로(worker/board.ts의 requestSnapshot) 자주 올릴 필요가 없다.
+// 그래서 바뀐 뒤 이만큼 손을 멈췄을 때 올린다. 올릴 때마다 요청 한 건과 쓰기 한 행이 든다(PRD §10의 4번).
+const SNAPSHOT_QUIET_MS = 4000;
+// 쉬지 않고 계속 쓰는 동안에도 이보다 오래 미루지는 않는다.
+const SNAPSHOT_MAX_WAIT_MS = 60_000;
 // 서버가 받는 이름 붙은 영역의 수. worker/board.ts의 MAX_REGIONS와 같아야 한다.
 const MAX_REGIONS = 30;
 
@@ -296,6 +303,9 @@ export class RegionSnapshots {
   private pruned = false;
   private stopped = false;
   private warnedTooMany = false;
+  /** 마지막으로 본 요소들의 지문과, 올리지 않은 변경이 처음 생긴 시각. */
+  private lastSeen = "";
+  private pendingSince = 0;
 
   constructor(
     private readonly code: string,
@@ -304,12 +314,31 @@ export class RegionSnapshots {
     private readonly onFull: () => void,
   ) {}
 
-  /** 화면이 바뀔 때마다 부른다. 잠깐 멈추면 그때 올린다. */
+  /**
+   * 화면이 바뀔 때마다 부른다. 요소가 바뀌었으면, 손을 멈추고 SNAPSHOT_QUIET_MS가 지났을 때 올린다.
+   * 요소는 그대로이고 선택이나 화면 이동만 바뀐 것이면 기다리는 시간을 늘리지 않는다.
+   */
   schedule(): void {
     if (this.stopped) return;
+    const seen = String(hashElementsVersion(this.api.getSceneElementsIncludingDeleted()));
+    if (seen === this.lastSeen && this.timer) return;
+    this.lastSeen = seen;
+    const now = Date.now();
+    if (this.pendingSince === 0) this.pendingSince = now;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.runNow(), SNAPSHOT_DELAY_MS);
+    const wait = Math.max(0, Math.min(SNAPSHOT_QUIET_MS, this.pendingSince + SNAPSHOT_MAX_WAIT_MS - now));
+    this.timer = setTimeout(this.whenIdle, wait);
   }
+
+  /** 계속 쓰는 중에 1분이 차도, 획을 긋는 중이면 그 획이 끝날 때까지 미룬다. 그리는 동안 펜이 끊기지 않게 한다. */
+  private readonly whenIdle = (): void => {
+    if (this.stopped) return;
+    if (isBusy(this.api.getAppState())) {
+      this.timer = setTimeout(this.whenIdle, 500);
+      return;
+    }
+    void this.runNow();
+  };
 
   stop(): void {
     this.stopped = true;
@@ -320,6 +349,7 @@ export class RegionSnapshots {
   runNow(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.pendingSince = 0;
     if (this.running) {
       this.again = true;
       return this.running;
@@ -380,6 +410,7 @@ export class RegionSnapshots {
   }
 
   private async pass(): Promise<void> {
+    const takenAt = Date.now();
     const targets = this.targets();
     for (const target of targets) {
       const fingerprint = [
@@ -395,6 +426,7 @@ export class RegionSnapshots {
       const { blob, mimeType } = await render(this.api, target);
       const size = await imageSize(blob);
       const snapshot: RegionSnapshot = {
+        takenAt,
         id: target.id,
         name: target.name,
         x: round(target.x),

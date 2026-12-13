@@ -15,6 +15,7 @@ import {
   getJson,
   openNewBoard,
   openViaMenu,
+  REGION_UPLOAD_WAIT_MS,
   serverElements,
   sleep,
   unexpectedErrors,
@@ -165,7 +166,7 @@ await withBrowser(async (page, pageErrors) => {
   await page.mouse.click(900, 700);
   await drag(page, "f", 400, 260, 880, 540);
   await page.keyboard.press("Escape");
-  await sleep(2500);
+  await sleep(REGION_UPLOAD_WAIT_MS);
   const regions = (await getJson(`/api/boards/${code}/regions`)).body.regions;
   const region = regions.find((item) => item.name === "1");
   const regionImage = region ? Buffer.from(await (await fetch(`${BASE}/api/boards/${code}/regions/${region.id}/image`)).arrayBuffer()) : null;

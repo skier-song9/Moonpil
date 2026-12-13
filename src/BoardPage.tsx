@@ -112,7 +112,14 @@ export default function BoardPage({ code }: { code: string }) {
     snapshotsRef.current = snapshots;
     filesRef.current = files;
     sync.start(() => api.getSceneElementsIncludingDeleted());
+    // 화면이 가려지거나 기기가 잠들기 직전에, 아직 올리지 않은 영역을 올려 본다.
+    // 잠드는 동안 끝나지 못할 수 있으므로 기대지는 않는다 (서버가 에이전트에게 그럴 수 있다고 알린다).
+    const uploadBeforeHidden = () => {
+      if (document.visibilityState === "hidden" && loadedRef.current) void snapshots.runNow();
+    };
+    document.addEventListener("visibilitychange", uploadBeforeHidden);
     return () => {
+      document.removeEventListener("visibilitychange", uploadBeforeHidden);
       syncRef.current = null;
       snapshotsRef.current = null;
       filesRef.current = null;

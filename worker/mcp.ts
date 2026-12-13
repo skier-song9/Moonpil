@@ -319,6 +319,11 @@ function describeRegion(region: RegionRead): string {
       ? "This is the board as it is right now."
       : `The board is not open on any device right now. This is how the region looked ${age(region.updatedAt)}.`,
   );
+  if (!region.live && region.newerChanges) {
+    lines.push(
+      "The board was changed after this picture was taken, so the user's latest strokes may be missing from it. If they matter, ask the user to open the board (or wake the device) and then read the region again.",
+    );
+  }
 
   const strokes = region.elements.filter((element) => element.type === "freedraw");
   const others = region.elements.filter((element) => element.type !== "freedraw");
