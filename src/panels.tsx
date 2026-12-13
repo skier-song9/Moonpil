@@ -150,7 +150,7 @@ async function copyText(value: string): Promise<boolean> {
   return ok;
 }
 
-function CopyLine({ value, code = false }: { value: string; code?: boolean }) {
+export function CopyLine({ value, code = false }: { value: string; code?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="copy-line">
