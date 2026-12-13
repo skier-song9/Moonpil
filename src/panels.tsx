@@ -309,6 +309,18 @@ export function FullBanner({ onClose }: { onClose(): void }) {
   );
 }
 
+/** 오늘의 무료 한도를 다 써서 서버가 저장하지 못할 때. 화면의 내용은 남아 있다. */
+export function QuotaBanner({ onClose }: { onClose(): void }) {
+  return (
+    <div className="expired-banner quota-banner" role="alert">
+      {t("quotaExhausted")}
+      <button className="banner-close" onClick={onClose} aria-label={t("close")}>
+        ×
+      </button>
+    </div>
+  );
+}
+
 /** 열어 둔 사이에 보드가 만료되었을 때. 화면의 내용은 남아 있으니 내보내라고 알린다. */
 export function ExpiredBanner() {
   return (

@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
 import { json } from "./http";
+import { isQuotaError, simulateQuota } from "./quota";
 
 /** 보드에 저장하는 요소 하나. Excalidraw 요소를 그대로 담고, 병합에 쓰는 값만 꺼내 본다. */
 interface StoredElement {
@@ -28,7 +29,7 @@ type ServerMessage =
   | { type: "elements"; elements: StoredElement[] }
   | { type: "ready" }
   /** 받은 요소 중 저장하지 못한 것. full은 보드가 가득 찬 것, rate는 너무 자주 보낸 것이다. */
-  | { type: "rejected"; ids: string[]; reason: "full" | "rate" }
+  | { type: "rejected"; ids: string[]; reason: "full" | "rate" | "quota" }
   /** 보드가 서버에서 지워질 시각. 연결할 때와, 사용해서 늦춰질 때 보낸다. */
   | { type: "expiry"; expiresAt: number }
   /** 지금 화면의 영역을 바로 올려 달라는 요청. 끝나면 snapshot-done이 온다. */
@@ -264,7 +265,7 @@ export class Board extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.sql = ctx.storage.sql;
+    this.sql = simulateQuota(ctx.storage.sql, env.QUOTA_TEST_FROM);
     // 화면이 주기적으로 보내는 "ping"에 이 객체를 깨우지 않고 "pong"으로 답한다.
     // 마지막으로 답한 시각으로 그 화면이 살아 있는지 안다.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -683,12 +684,18 @@ export class Board extends DurableObject<Env> {
     const now = Date.now();
     if (this.currentExpiry() >= now + ttl) return;
     const expiresAt = now + ttl + Math.round(ttl * EXPIRY_SLACK_RATIO);
-    this.sql.exec(
-      "INSERT INTO meta (key, value) VALUES ('expiresAt', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      String(expiresAt),
-    );
+    try {
+      this.sql.exec(
+        "INSERT INTO meta (key, value) VALUES ('expiresAt', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        String(expiresAt),
+      );
+    } catch (error) {
+      // 무료 한도를 다 써서 쓰지 못했다. 만료 시각을 늦추지 못할 뿐, 보드를 열고 읽는 것은 막지 않는다.
+      if (isQuotaError(error)) return;
+      throw error;
+    }
     this.expiresAt = expiresAt;
-    void this.ctx.storage.setAlarm(expiresAt);
+    this.ctx.storage.setAlarm(expiresAt).catch((error) => console.error("Pilgi: 알람을 걸지 못함", error));
     for (const ws of this.ctx.getWebSockets()) this.send(ws, { type: "expiry", expiresAt });
   }
 
@@ -935,7 +942,16 @@ export class Board extends DurableObject<Env> {
         this.send(ws, { type: "rejected", ids: elementIds(message.elements), reason: "rate" });
         return;
       }
-      const { accepted, rejected } = this.acceptElements(message.elements);
+      let result: { accepted: StoredElement[]; rejected: string[] };
+      try {
+        result = this.acceptElements(message.elements);
+      } catch (error) {
+        if (!isQuotaError(error)) throw error;
+        // 무료 한도를 다 써서 저장하지 못했다. 저장하지 않은 것은 퍼뜨리지 않고, 화면이 나중에 다시 보내게 한다.
+        this.send(ws, { type: "rejected", ids: elementIds(message.elements), reason: "quota" });
+        return;
+      }
+      const { accepted, rejected } = result;
       if (accepted.length > 0) {
         this.touch();
         this.broadcastElements(accepted, ws);

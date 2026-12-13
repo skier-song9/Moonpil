@@ -1,22 +1,28 @@
 import { useState } from "react";
 import { lang, switchLang, t } from "./i18n";
 import { CopyLine } from "./panels";
+import { isQuotaResponse } from "./quota";
 
 export default function Landing() {
   const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"error" | "quota" | null>(null);
 
   async function createBoard() {
     setCreating(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const response = await fetch("/api/boards", { method: "POST" });
+      if (await isQuotaResponse(response)) {
+        setCreating(false);
+        setFailed("quota");
+        return;
+      }
       if (!response.ok) throw new Error(String(response.status));
       const { code } = (await response.json()) as { code: string };
       location.assign(`/b/${code}`);
     } catch {
       setCreating(false);
-      setFailed(true);
+      setFailed("error");
     }
   }
 
@@ -28,7 +34,8 @@ export default function Landing() {
       <button className="button primary" onClick={createBoard} disabled={creating}>
         {creating ? t("creating") : t("newBoard")}
       </button>
-      {failed && <p className="error">{t("createFailed")}</p>}
+      {failed === "error" && <p className="error">{t("createFailed")}</p>}
+      {failed === "quota" && <p className="error quota-message">{t("quotaExhausted")}</p>}
 
       {/* 처음 쓰는 사람을 위한 안내 (F14). 등록은 한 번, 그 뒤로는 보드마다 연결 문장을 붙여넣는다. */}
       <section className="guide">

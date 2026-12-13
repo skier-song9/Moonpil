@@ -4,56 +4,67 @@ import { BOARD_CODE_PATTERN, PAIR_TTL_MS, formatPairCode, newBoardCode, newPairC
 import { boardStub, pairStub, type Env } from "./env";
 import { json } from "./http";
 import { handleMcp } from "./mcp";
+import { isQuotaError, quotaResponse } from "./quota";
 
 export { Board, Pair };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
-    if (path === "/mcp") {
-      if (!(await allowed(env.MCP_LIMITER, request))) return json({ error: "rate_limited" }, 429);
-      return handleMcp(request, env);
+    try {
+      return await route(request, env);
+    } catch (error) {
+      // 무료 한도를 다 써서 보드 저장소에 쓰지 못했다. 화면이 알아보고 안내할 수 있게 표시해서 돌려준다.
+      if (isQuotaError(error)) return quotaResponse();
+      throw error;
     }
-
-    if (path === "/api/boards") {
-      if (request.method !== "POST") {
-        return json({ error: "method_not_allowed" }, 405);
-      }
-      if (!(await allowed(env.CREATE_LIMITER, request))) return json({ error: "rate_limited" }, 429);
-      const code = newBoardCode();
-      await boardStub(env, code).create();
-      return json({ code }, 201);
-    }
-
-    const boardRoute = path.match(/^\/api\/boards\/([^/]+)(\/.*)?$/);
-    if (boardRoute) {
-      const code = boardRoute[1];
-      // 형식이 틀린 코드는 보드 객체를 깨우지 않고 바로 돌려보낸다.
-      if (!BOARD_CODE_PATTERN.test(code)) {
-        return json({ error: "board_not_found" }, 404);
-      }
-      const rest = boardRoute[2] ?? "/";
-
-      if (rest === "/pair") {
-        if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-        if (!(await allowed(env.CREATE_LIMITER, request))) return json({ error: "rate_limited" }, 429);
-        return createPairCode(env, code);
-      }
-
-      const inner = new URL(request.url);
-      inner.pathname = rest;
-      return boardStub(env, code).fetch(new Request(inner, request));
-    }
-
-    if (path.startsWith("/api/")) {
-      return json({ error: "not_found" }, 404);
-    }
-
-    return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (path === "/mcp") {
+    if (!(await allowed(env.MCP_LIMITER, request))) return json({ error: "rate_limited" }, 429);
+    return handleMcp(request, env);
+  }
+
+  if (path === "/api/boards") {
+    if (request.method !== "POST") {
+      return json({ error: "method_not_allowed" }, 405);
+    }
+    if (!(await allowed(env.CREATE_LIMITER, request))) return json({ error: "rate_limited" }, 429);
+    const code = newBoardCode();
+    await boardStub(env, code).create();
+    return json({ code }, 201);
+  }
+
+  const boardRoute = path.match(/^\/api\/boards\/([^/]+)(\/.*)?$/);
+  if (boardRoute) {
+    const code = boardRoute[1];
+    // 형식이 틀린 코드는 보드 객체를 깨우지 않고 바로 돌려보낸다.
+    if (!BOARD_CODE_PATTERN.test(code)) {
+      return json({ error: "board_not_found" }, 404);
+    }
+    const rest = boardRoute[2] ?? "/";
+
+    if (rest === "/pair") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+      if (!(await allowed(env.CREATE_LIMITER, request))) return json({ error: "rate_limited" }, 429);
+      return createPairCode(env, code);
+    }
+
+    const inner = new URL(request.url);
+    inner.pathname = rest;
+    return boardStub(env, code).fetch(new Request(inner, request));
+  }
+
+  if (path.startsWith("/api/")) {
+    return json({ error: "not_found" }, 404);
+  }
+
+  return env.ASSETS.fetch(request);
+}
 
 /** 이 요청을 보낸 곳이 한도 안에 있는가. 한도를 설정하지 않았으면 언제나 그렇다. */
 async function allowed(limiter: RateLimit | undefined, request: Request): Promise<boolean> {

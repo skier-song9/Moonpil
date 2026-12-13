@@ -13,6 +13,7 @@ import type {
 } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { t } from "./i18n";
+import { isQuotaResponse } from "./quota";
 
 /** 보드 전체를 가리키는 영역의 id. 이름은 서버가 "전체"와 "all"로 받아 준다. */
 export const WHOLE_BOARD_ID = "all";
@@ -312,6 +313,8 @@ export class RegionSnapshots {
     private readonly api: ExcalidrawImperativeAPI,
     /** 보드가 가득 차서 영역을 저장하지 못했을 때. */
     private readonly onFull: () => void,
+    /** 오늘의 무료 한도를 다 써서 저장하지 못했을 때. 올리지 못한 영역은 다음에 바뀔 때 다시 올린다. */
+    private readonly onQuota: () => void,
   ) {}
 
   /**
@@ -444,6 +447,10 @@ export class RegionSnapshots {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(snapshot),
       });
+      if (await isQuotaResponse(response)) {
+        this.onQuota();
+        return;
+      }
       if (response.status === 413 || response.status === 409) {
         // 보드가 가득 찼다. 같은 내용을 다시 올려도 받지 않으므로, 영역이 바뀔 때까지 올리지 않는다.
         if (response.status === 413) this.onFull();

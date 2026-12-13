@@ -13,6 +13,8 @@ export interface Env {
   MCP_LIMITER?: RateLimit;
   /** 확인용으로만 쓴다. 보드 만료 시간(밀리초)을 바꾼다. 배포에서는 넣지 않는다. */
   BOARD_TTL_MS?: string;
+  /** 확인용으로만 쓴다. 이 시각(밀리초) 뒤로는 보드 저장소 쓰기가 무료 한도 초과처럼 실패한다. */
+  QUOTA_TEST_FROM?: string;
 }
 
 export function boardStub(env: Env, code: string) {
