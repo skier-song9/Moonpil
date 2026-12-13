@@ -3,6 +3,7 @@ import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/t
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { BinaryFileData, BinaryFiles, DataURL, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { t } from "./i18n";
+import { isQuotaResponse } from "./quota";
 
 // 서버가 한 행에 담을 수 있는 크기에 맞춘 한도 (data URL의 글자 수).
 const MAX_DATA_URL_CHARS = 1_800_000;
@@ -220,6 +221,8 @@ export class BoardFiles {
     private readonly api: ExcalidrawImperativeAPI,
     /** 보드가 가득 차서 이미지를 저장하지 못했을 때. */
     private readonly onFull: () => void,
+    /** 오늘의 무료 한도를 다 써서 저장하지 못했을 때. 올리지 못한 것은 화면이 다음에 바뀔 때 다시 올린다. */
+    private readonly onQuota: () => void,
   ) {}
 
   stop(): void {
@@ -264,6 +267,8 @@ export class BoardFiles {
       });
       if (response.ok) {
         this.onServer.add(file.id);
+      } else if (await isQuotaResponse(response)) {
+        this.onQuota();
       } else if (response.status === 409) {
         this.api.setToast({ message: t("tooManyImages"), closable: true });
         // 다시 시도해도 같은 답이므로 이번 화면에서는 더 올리지 않는다.

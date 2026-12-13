@@ -15,6 +15,7 @@ import {
 } from "./shapes";
 import { BOARD_CODE_PATTERN, PAIR_CODE_PATTERN, cleanCode } from "./codes";
 import { boardStub, pairStub, type Env } from "./env";
+import { QUOTA_MESSAGE_FOR_AGENTS, isQuotaError } from "./quota";
 
 // MCP 서버. JSON-RPC를 Streamable HTTP로 받고, 요청 사이에 기억하는 상태가 없다.
 // 에이전트는 connect_board로 받은 보드 id를 도구를 부를 때마다 함께 보낸다.
@@ -558,11 +559,17 @@ async function handleMessage(env: Env, message: RpcMessage): Promise<unknown> {
       return ok({ tools: TOOLS });
     case "tools/call": {
       const args = message.params?.arguments;
-      const result = await callTool(
-        env,
-        message.params?.name,
-        typeof args === "object" && args !== null ? (args as Record<string, unknown>) : {},
-      );
+      let result: ToolResult | null;
+      try {
+        result = await callTool(
+          env,
+          message.params?.name,
+          typeof args === "object" && args !== null ? (args as Record<string, unknown>) : {},
+        );
+      } catch (error) {
+        if (!isQuotaError(error)) throw error;
+        result = failure(QUOTA_MESSAGE_FOR_AGENTS);
+      }
       return result ? ok(result) : fail(-32602, `Unknown tool: ${String(message.params?.name)}`);
     }
     default:

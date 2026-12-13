@@ -73,6 +73,7 @@ node checks/browser-open.mjs
 node checks/browser-library.mjs
 node checks/browser-theme.mjs
 node checks/browser-erase-undo.mjs
+node checks/quota-client.mjs
 node checks/agent-scenario-a.mjs
 node checks/agent-scenario-b.mjs
 node checks/server-limits.mjs
@@ -85,6 +86,14 @@ npx wrangler dev --port 8790 --persist-to .wrangler/state-expiry --var BOARD_TTL
 PILGI_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
 ```
 
+무료 한도를 다 쓴 날의 안내도 시험용 설정으로 본다. `QUOTA_TEST_FROM` 시각(밀리초) 뒤로는 보드 저장소 쓰기가 한도 초과처럼 실패한다(확인용이고 배포에는 넣지 않는다). 서버를 켠 뒤 1분 안에 돌린다.
+
+```
+FROM=$(( $(date +%s) * 1000 + 90000 ))
+npx wrangler dev --port 8792 --persist-to .wrangler/state-quota --var QUOTA_TEST_FROM:$FROM
+PILGI_URL=http://127.0.0.1:8792 PILGI_QUOTA_FROM=$FROM node checks/quota-server.mjs
+```
+
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
 
 - `browser-smoke.mjs` 첫 화면에 등록 명령과 사용법이 있는지, 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
@@ -93,6 +102,8 @@ PILGI_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
 - `browser-open.mjs` 메뉴의 "열기"로 이미지를 넣으면 서버에 저장되고 영역 이미지에 들어가는지, 저장한 보드 파일이 열리는지 본다.
 - `browser-library.mjs` 기본 묶음(`public/libraries`)이 처음부터 들어와 있는지, 공개 라이브러리 사이트에서 묶음을 추가하고 돌아오면 라이브러리에 들어가 남는지 본다. 이 확인만 바깥 사이트(libraries.excalidraw.com)에서 묶음 하나를 받아 온다.
 - `browser-erase-undo.mjs` 지운 것이 다른 화면에서도 지워지는지, 연결이 끊겼다 다시 붙은 뒤 되돌리면 지운 획과 글이 원래대로 돌아오는지 본다.
+- `quota-client.mjs` Worker 요청 한도를 다 썼을 때 Cloudflare가 돌려주는 429를 흉내 내어, 첫 화면, 보드 열기, 쓰는 중에 베타 안내가 뜨는지, 서버의 429(너무 잦은 요청)에는 뜨지 않는지 본다.
+- `quota-server.mjs` 보드 저장소 한도를 다 썼을 때 서버가 알리고, 화면에 베타 안내가 뜨고, 저장된 것은 여전히 읽히고, 에이전트가 같은 안내를 받는지 본다.
 - `browser-expiry.mjs` 화면에 만료 시각이 보이는지, 쓰지 않고 두면 보드가 서버에서 지워지고 열어 둔 화면이 알리는지, 지워지기 전에 내보낸 파일로 새 보드에서 되살릴 수 있는지 본다.
 - `server-limits.mjs` 보드의 크기 한도(보드 25 MB, 요소 10 MB, 이미지 100장, 영역 30개)와 요청 횟수 한도가 지켜지는지, 가득 차도 지우는 변경은 받는지, 가득 찼을 때 화면이 알리는지 본다. 같은 곳에서 보드를 1분에 20개 넘게 만들면 막히므로, 다른 확인을 막 돌렸다면 1분 쉬었다가 돌린다.
 - `browser-theme.mjs` 밝은 테마와 어두운 테마에서 화면에 Excalidraw의 보라·파랑이 남아 있지 않은지 본다.

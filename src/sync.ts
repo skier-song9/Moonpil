@@ -1,6 +1,8 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { DrawReply, DrawRequest } from "./agentDraw";
 
+import { isQuotaResponse } from "./quota";
+
 export type SyncStatus = "connecting" | "connected" | "offline" | "expired";
 
 interface Handlers {
@@ -9,6 +11,8 @@ interface Handlers {
   onStatus(status: SyncStatus): void;
   /** 보드가 가득 차서 서버가 일부 변경을 저장하지 않았다. */
   onBoardFull(): void;
+  /** 오늘의 무료 한도를 다 써서 서버가 저장하지 못하거나 연결을 받지 않는다. 다시 연결되면 풀린다. */
+  onQuota(): void;
   /** 보드가 서버에서 지워질 시각이 정해지거나 늦춰졌다. */
   onExpiry(expiresAt: number): void;
   /** 에이전트가 영역을 읽으려 한다. 지금 화면을 서버에 올린 뒤 끝난다. */
@@ -21,7 +25,7 @@ type ServerMessage =
   | { type: "elements"; elements: ExcalidrawElement[] }
   | { type: "ready" }
   | { type: "expiry"; expiresAt: number }
-  | { type: "rejected"; ids: string[]; reason: "full" | "rate" }
+  | { type: "rejected"; ids: string[]; reason: "full" | "rate" | "quota" }
   | { type: "snapshot-request"; id: string }
   | ({ type: "draw" } & DrawRequest);
 
@@ -37,6 +41,8 @@ const PONG_GRACE_MS = 10_000;
 const CLOSE_EXPIRED = 4404;
 // 너무 자주 보내 서버가 거절한 것을 다시 보내기까지 기다리는 시간.
 const RATE_RETRY_MS = 2000;
+// 무료 한도를 다 썼을 때 다시 연결해 보는 간격. 한도는 하루에 한 번(UTC 0시) 풀리므로 자주 볼 필요가 없다.
+const QUOTA_RETRY_MS = 5 * 60_000;
 
 /**
  * 보드 화면과 서버를 웹소켓으로 잇는다.
@@ -47,6 +53,8 @@ export class BoardSync {
   private stopped = false;
   private ready = false;
   private retries = 0;
+  /** 무료 한도를 다 써서 연결이 거절되고 있다. 다시 연결될 때까지 매번 확인한다. */
+  private quota = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -132,12 +140,17 @@ export class BoardSync {
       } else if (message.type === "ready") {
         this.ready = true;
         this.retries = 0;
+        this.quota = false;
         this.handlers.onStatus("connected");
         // 끊겨 있는 동안 그린 것, 서버에 아직 없는 것을 모두 보낸다.
         this.pending.clear();
         this.localChanged(this.getLocal());
       } else if (message.type === "rejected" && Array.isArray(message.ids)) {
-        if (message.reason === "rate") {
+        if (message.reason === "quota") {
+          // 무료 한도를 다 써서 저장하지 못했다. 보낸 적 없는 것으로 되돌려, 다음 변경이나 다시 연결할 때 함께 보낸다.
+          for (const id of message.ids) this.serverVersions.delete(id);
+          this.handlers.onQuota();
+        } else if (message.reason === "rate") {
           // 서버가 잠깐 받지 않았다. 보낸 적 없는 것으로 되돌려 두었다가 다시 보낸다.
           for (const id of message.ids) this.serverVersions.delete(id);
           setTimeout(() => {
@@ -196,11 +209,18 @@ export class BoardSync {
    */
   private async reconnect(): Promise<void> {
     if (this.stopped) return;
-    if (this.retries <= 2 || this.retries % 5 === 0) {
+    if (this.quota || this.retries <= 2 || this.retries % 5 === 0) {
       try {
         const response = await fetch(`/api/boards/${this.code}`);
         if (response.status === 404) {
           this.expire();
+          return;
+        }
+        if (await isQuotaResponse(response)) {
+          // 오늘의 무료 한도를 다 썼다. 화면의 내용은 그대로 두고, 가끔 다시 확인한다.
+          this.quota = true;
+          this.handlers.onQuota();
+          if (!this.stopped) this.retryTimer = setTimeout(() => void this.reconnect(), QUOTA_RETRY_MS);
           return;
         }
       } catch {
