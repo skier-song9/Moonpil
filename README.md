@@ -127,7 +127,7 @@ MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-ser
 - `browser-expiry.mjs` 화면에 만료 시각이 보이는지, 쓰지 않고 두면 보드가 서버에서 지워지고 열어 둔 화면이 알리는지, 지워지기 전에 내보낸 파일로 새 보드에서 되살릴 수 있는지 본다.
 - `server-limits.mjs` 보드의 크기 한도(보드 25 MB, 요소 10 MB, 이미지 100장, 영역 30개)와 요청 횟수 한도가 지켜지는지, 가득 차도 지우는 변경은 받는지, 가득 찼을 때 화면이 알리는지 본다. 같은 곳에서 보드를 1분에 20개 넘게 만들면 막히므로, 다른 확인을 막 돌렸다면 1분 쉬었다가 돌린다.
 - `browser-theme.mjs` 밝은 테마와 어두운 테마에서 화면에 Excalidraw의 보라·파랑이 남아 있지 않은지 본다.
-- `browser-wording.mjs` 한국어와 영어 화면의 메뉴, 창, 라이브러리 패널에 "Excalidraw"라는 글자가 보이지 않는지 본다. Excalidraw의 화면 문구에 든 이름은 빌드할 때 `vite.config.ts`의 `UI_NAMES`가 Moonpil로 바꾼다.
+- `browser-wording.mjs` 한국어와 영어 화면의 메뉴, 창, 라이브러리 패널에 "Excalidraw"라는 글자가 보이지 않는지 본다. Excalidraw의 화면 문구에 든 이름은 빌드할 때 `vite.config.ts`의 `UI_NAMES`가 Moonpil로 바꾼다. 도움말의 "문제 제보하기"가 Moonpil의 이슈 작성 화면으로 가는지도 본다.
 - `agent-scenario-b.mjs` 에이전트 자리에서 다이어그램 그리기, 서식 있는 도형과 도형을 잇는 화살표, 고치기와 지우기를 본다.
 - `agent-scenario-a.mjs` 에이전트 자리에서 `/mcp`를 직접 불러, 보드 연결, 영역 읽기, 도형 그리기, 보드가 닫혀 있을 때의 동작을 본다.
 

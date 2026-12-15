@@ -62,6 +62,16 @@ const UI_NAMES: Replacement[] = [
   ['description:"Excalidraw library files"', 'description:"Moonpil library files"', 1],
 ];
 
+/**
+ * 문제를 알리는 링크. Excalidraw의 이슈가 아니라 Moonpil의 이슈 작성 화면으로 보낸다.
+ * 도움말 창의 "문제 제보하기"와, 브라우저(Brave)가 글자 크기 재기를 막았을 때 뜨는 오류 창의 링크다.
+ */
+const NEW_ISSUE = "https://github.com/skier-song9/Moonpil/issues/new";
+const ISSUE_LINKS: Replacement[] = [
+  ['href:"https://github.com/excalidraw/excalidraw/issues"', `href:"${NEW_ISSUE}"`, 1],
+  ['href:"https://github.com/excalidraw/excalidraw/issues/new"', `href:"${NEW_ISSUE}"`, 1],
+];
+
 /** Excalidraw의 코드에서 글자를 찾아 바꾸는 플러그인. 나온 횟수가 다르면 `problem`과 함께 빌드를 멈춘다. */
 function replaceInExcalidraw(name: string, replacements: Replacement[], problem: string): Plugin {
   // 감시 모드에서는 바뀌지 않은 파일을 다시 넘겨주지 않으므로 파일별로 세어 둔다.
@@ -108,6 +118,14 @@ function moonpilUiNames(): Plugin {
   );
 }
 
+function moonpilIssueLinks(): Plugin {
+  return replaceInExcalidraw(
+    "moonpil-issue-links",
+    ISSUE_LINKS,
+    "Excalidraw의 문제 제보 링크를 바꾸지 못했다. Excalidraw 버전이 바뀌었다면 vite.config.ts의 ISSUE_LINKS를 고친다.",
+  );
+}
+
 /**
  * 처음부터 가지고 시작하는 도형 묶음의 목록. public/libraries 폴더에 있는 .excalidrawlib 파일이 전부다.
  * 파일을 넣거나 빼면 목록이 따라 바뀐다. 화면에서는 `virtual:moonpil-libraries`로 읽는다 (src/library.ts).
@@ -138,7 +156,7 @@ function moonpilLibraries(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [moonpilCanvasColors(), moonpilUiNames(), moonpilLibraries(), react()],
+  plugins: [moonpilCanvasColors(), moonpilUiNames(), moonpilIssueLinks(), moonpilLibraries(), react()],
   define: {
     "process.env.IS_PREACT": JSON.stringify("false"),
   },
