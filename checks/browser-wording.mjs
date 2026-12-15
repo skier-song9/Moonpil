@@ -2,6 +2,7 @@
 // Excalidraw의 화면 문구에 들어 있는 이름은 빌드할 때 Moonpil로 바꾼다 (vite.config.ts의 UI_NAMES).
 // 보는 것은 화면에 나오는 글자와, 마우스를 올리거나 화면 낭독기가 읽는 글자(title, aria-label, placeholder, alt)다.
 // 링크의 주소(공개 라이브러리 사이트, 도움말의 문서 링크)와 파일 확장자는 이름이 아니므로 보지 않는다.
+// 다만 도움말의 "문제 제보하기"는 Moonpil의 이슈로 가는지 본다 (vite.config.ts의 ISSUE_LINKS).
 // 파일을 저장하거나 고르는 창의 파일 종류 이름도 바꾸지만, 브라우저가 띄우는 창이라 여기서는 볼 수 없다.
 // 그쪽은 찾는 글자가 정해진 횟수만큼 나오지 않으면 빌드가 멈추는 것으로 지킨다.
 //
@@ -66,6 +67,14 @@ for (const language of ["ko", "en"]) {
       await page.waitForSelector(".Modal", { timeout: 5000 });
       await sleep(500);
       await look(where);
+      if (testId === "help-menu-item") {
+        const issues = await page.$$eval(".Modal a", (links) => links.map((link) => link.href).filter((href) => href.includes("/issues")));
+        check(
+          `${language}: 도움말의 문제 제보 링크가 Moonpil의 이슈 작성 화면으로 간다`,
+          issues.join() === "https://github.com/skier-song9/Moonpil/issues/new",
+          issues.join(" / ") || "없음",
+        );
+      }
       await closeAll();
     }
 
