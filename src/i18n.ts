@@ -54,6 +54,15 @@ const ko = {
   close: "닫기",
   boardFull: "보드가 가득 찼습니다(요소 10 MB, 보드 전체 25 MB까지). 마지막 변경의 일부가 서버에 저장되지 않았습니다. 필요 없는 것을 지우거나, 메뉴의 \"다른 이름으로 저장...\"으로 받아 두고 새 보드에서 이어 쓰세요.",
   tooManyRegions: "영역은 30개까지 에이전트에게 보입니다. 그 뒤에 만든 영역은 올라가지 않습니다.",
+  tourTitle: "시작 가이드",
+  tourTools: "도구를 사용해 원하는 작업을 시작하세요",
+  tourConnect: "코드를 에이전트에게 보내 보드와 연결하세요",
+  tourRegions: "영역을 지정하고 에이전트에게 '#영역 번호' 또는 '#이름'을 언급하면 에이전트가 참조해요.",
+  tourMenu: "각종 설정",
+  tourHelp: "명령어, 도움말 모음",
+  tourNext: "다음",
+  tourDone: "완료",
+  tourNever: "다시는 보지 않기",
 };
 
 const en: typeof ko = {
@@ -112,6 +121,15 @@ const en: typeof ko = {
   close: "Close",
   boardFull: "This board is full (up to 10 MB of drawing, 25 MB in total). Some of your latest changes were not saved on the server. Delete what you don't need, or save it with \"Save to...\" in the menu and continue on a new board.",
   tooManyRegions: "Your agent can see up to 30 regions. Regions made after that are not uploaded.",
+  tourTitle: "Getting started",
+  tourTools: "Pick a tool and start working.",
+  tourConnect: "Send the code to your agent to connect it to this board.",
+  tourRegions: "Mark a region, then mention '#number' or '#name' to your agent and it will look at that region.",
+  tourMenu: "Settings",
+  tourHelp: "Shortcuts and help",
+  tourNext: "Next",
+  tourDone: "Done",
+  tourNever: "Don't show again",
 };
 
 export type Lang = "ko" | "en";

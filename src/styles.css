@@ -477,6 +477,152 @@ body,
   cursor: pointer;
 }
 
+/* ---- 시작 가이드 (src/guide.tsx) ---- */
+
+/* 화면을 가리지 않는다. 설명 상자만 누름을 받고, 테두리와 이름표는 그대로 통과시킨다. */
+.start-guide {
+  position: absolute;
+  inset: 0;
+  /* Excalidraw의 버튼과 패널(4)보다 위, 창(1000)보다 아래. */
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.guide-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--moonpil-primary);
+  border-radius: 12px;
+  animation: guide-ring 1.6s ease-in-out infinite;
+}
+
+.guide-ring-note {
+  border-style: dashed;
+  animation: none;
+}
+
+@keyframes guide-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--moonpil-focus-ring);
+  }
+  50% {
+    box-shadow: 0 0 0 5px var(--moonpil-focus-ring);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-ring {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--moonpil-focus-ring);
+  }
+}
+
+.guide-bubble {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--moonpil-border);
+  border-radius: 12px;
+  background: var(--moonpil-surface);
+  color: var(--moonpil-text);
+  box-shadow: var(--moonpil-shadow);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: auto;
+}
+
+.guide-caret {
+  position: absolute;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-top: 1px solid var(--moonpil-border);
+  border-left: 1px solid var(--moonpil-border);
+  background: var(--moonpil-surface);
+  transform: rotate(45deg);
+}
+
+.guide-text {
+  margin: 0;
+}
+
+.guide-count {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--moonpil-primary);
+  color: var(--moonpil-on-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  vertical-align: 1px;
+}
+
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.guide-never {
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--moonpil-text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.guide-next {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--moonpil-primary);
+  color: var(--moonpil-on-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guide-next:hover {
+  background: var(--moonpil-primary-hover);
+}
+
+.guide-never:focus-visible,
+.guide-next:focus-visible {
+  outline: 3px solid var(--moonpil-focus-ring);
+  outline-offset: 2px;
+}
+
+.guide-note {
+  position: absolute;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--moonpil-primary-container);
+  color: var(--moonpil-on-primary-container);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* 버튼 옆에 붙을 때는 버튼의 가운데 높이에 맞춘다. */
+.guide-note-beside {
+  transform: translateY(-50%);
+}
+
 .file-input {
   position: fixed;
   width: 1px;
