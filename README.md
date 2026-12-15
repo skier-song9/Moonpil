@@ -72,6 +72,7 @@ npm run deploy
 npm run typecheck
 node checks/browser-smoke.mjs
 node checks/browser-regions.mjs
+node checks/browser-panels.mjs
 node checks/browser-open.mjs
 node checks/browser-library.mjs
 node checks/browser-theme.mjs
@@ -102,6 +103,7 @@ MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-ser
 - `browser-smoke.mjs` 첫 화면에 등록 명령과 사용법이 있는지, 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
 - `webkit-toolbar.swift` Safari의 엔진(WebKit)에서 숫자 단축키로 도구를 바꾸면 툴바 아이콘이 따라 칠해지는지 본다. Chrome에서는 나지 않는 Safari 버그를 막아 둔 것을 지킨다. macOS에서만 돈다. 실행 방법은 파일 맨 위에 있다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
+- `browser-panels.mjs` 위쪽의 "에이전트 연결", "# 영역", 저장 상태 패널이 그 밖을 누르면 닫히고, 패널 안을 누를 때는 닫히지 않는지 본다.
 - `browser-open.mjs` 메뉴의 "열기"로 이미지를 넣으면 서버에 저장되고 영역 이미지에 들어가는지, 저장한 보드 파일이 열리는지 본다.
 - `browser-library.mjs` 기본 묶음(`public/libraries`)이 처음부터 들어와 있는지, 공개 라이브러리 사이트에서 묶음을 추가하고 돌아오면 라이브러리에 들어가 남는지 본다. 이 확인만 바깥 사이트(libraries.excalidraw.com)에서 묶음 하나를 받아 온다.
 - `browser-erase-undo.mjs` 지운 것이 다른 화면에서도 지워지는지, 연결이 끊겼다 다시 붙은 뒤 되돌리면 지운 획과 글이 원래대로 돌아오는지 본다.
