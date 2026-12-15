@@ -2,10 +2,12 @@
   "name": "moonpil",
   "private": true,
   "version": "0.1.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "fonts": "node scripts/copy-fonts.mjs",
-    "build": "npm run fonts && vite build",
+    "licenses": "node scripts/third-party-licenses.mjs",
+    "build": "npm run fonts && npm run licenses && vite build",
     "build:watch": "vite build --watch",
     "worker": "WRANGLER_SEND_METRICS=false wrangler dev --port 8788 --ip 0.0.0.0",
     "dev": "npm run build && (npm run build:watch & npm run worker)",

@@ -125,6 +125,14 @@ await withBrowser(async (page, pageErrors) => {
   await pickLanguage(before);
   check("원래 언어로 되돌릴 수 있다", (await page.evaluate(() => document.documentElement.lang)).slice(0, 2) === before.slice(0, 2));
 
+  // 가져다 쓴 것들의 라이선스 글을 화면과 함께 내려준다 (scripts/third-party-licenses.mjs).
+  const notices = await fetch(`${BASE}/third-party-licenses.txt`).then((response) => (response.ok ? response.text() : ""));
+  check(
+    "가져다 쓴 것들의 라이선스 글을 내려준다",
+    notices.includes("Copyright (c) 2020 Excalidraw") && notices.includes("Permission is hereby granted") && notices.includes("react@"),
+    `${notices.length}자`,
+  );
+
   const unexpected = unexpectedErrors(pageErrors, ["404"]);
   check("브라우저 콘솔에 오류가 없다", unexpected.length === 0, unexpected.slice(0, 3).join(" | "));
 });

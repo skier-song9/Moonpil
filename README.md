@@ -14,6 +14,7 @@
 - `src/theme.css` 색. Moonpil의 초록 팔레트와, Excalidraw의 색을 그것으로 바꾸는 규칙. 설명은 `DESIGN.md`.
 - `public/libraries/` 처음부터 가지고 시작하는 도형 묶음(`.excalidrawlib`). 이 폴더에 파일을 넣거나 빼면 기본 묶음이 바뀐다. 넣는 일은 `src/library.ts`가 한다.
 - `checks/` 확인용 스크립트.
+- `LICENSE`, `THIRD-PARTY-NOTICES.md` Moonpil의 라이선스와, 가져다 쓴 것들의 라이선스. 아래 "라이선스"에 있다.
 
 Excalidraw는 `package.json`에 버전을 고정해 두었다(0.18.1). 빌드할 때 `vite.config.ts`가 Excalidraw 코드 안의 색 몇 곳을 바꾸는데, 버전을 올려서 그 자리가 달라지면 빌드가 멈추고 무엇이 달라졌는지 알려 준다.
 
@@ -102,7 +103,7 @@ MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-ser
 
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
 
-- `browser-smoke.mjs` 첫 화면에 등록 명령과 사용법이 있는지, 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다.
+- `browser-smoke.mjs` 첫 화면에 등록 명령과 사용법이 있는지, 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다. 가져다 쓴 것들의 라이선스 글(`/third-party-licenses.txt`)이 내려오는지도 본다.
 - `webkit-toolbar.swift` Safari의 엔진(WebKit)에서 숫자 단축키로 도구를 바꾸면 툴바 아이콘이 따라 칠해지는지 본다. Chrome에서는 나지 않는 Safari 버그를 막아 둔 것을 지킨다. macOS에서만 돈다. 실행 방법은 파일 맨 위에 있다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
 - `browser-panels.mjs` 위쪽의 "에이전트 연결", "# 영역", 저장 상태 패널이 그 밖을 누르면 닫히고, 패널 안을 누를 때는 닫히지 않는지 본다.
@@ -118,3 +119,12 @@ MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-ser
 - `browser-wording.mjs` 한국어와 영어 화면의 메뉴, 창, 라이브러리 패널에 "Excalidraw"라는 글자가 보이지 않는지 본다. Excalidraw의 화면 문구에 든 이름은 빌드할 때 `vite.config.ts`의 `UI_NAMES`가 Moonpil로 바꾼다.
 - `agent-scenario-b.mjs` 에이전트 자리에서 다이어그램 그리기, 서식 있는 도형과 도형을 잇는 화살표, 고치기와 지우기를 본다.
 - `agent-scenario-a.mjs` 에이전트 자리에서 `/mcp`를 직접 불러, 보드 연결, 영역 읽기, 도형 그리기, 보드가 닫혀 있을 때의 동작을 본다.
+
+## 라이선스
+
+Copyright (C) 2026 Paul Song
+
+Moonpil의 코드는 GNU Affero General Public License 3판(AGPL-3.0-only)으로 공개한다. 전문은 [LICENSE](LICENSE)에 있다. 누구나 쓰고 고치고 다시 나눠 줄 수 있고, 돈을 받고 서비스해도 된다. 조건은 둘이다. 저작권 표시를 지우지 않는다. 고친 것을 나눠 주거나 네트워크 서비스로 돌리면, 받는 사람과 그 서비스를 쓰는 사람에게 고친 소스 전체를 같은 라이선스로 내준다.
+
+- **이름과 그림은 들어가지 않는다.** "Moonpil"과 "문필"이라는 이름, 마스코트 문오(MoonO), 로고 파일(`brand/`, `public/logo.png`, `public/favicon.png`, `public/apple-touch-icon.png`)은 이 라이선스로 풀지 않는다. 고친 판을 내놓을 때는 다른 이름과 그림을 쓴다.
+- **가져다 쓴 것은 저마다의 라이선스를 따른다.** 캔버스인 Excalidraw(MIT), 기본 도형 묶음, 글꼴이 그렇다. 목록과 글은 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있다. 빌드하면 나머지 npm 패키지의 것까지 모아 `/third-party-licenses.txt`로 내려준다(`npm run licenses`).
