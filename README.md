@@ -14,6 +14,7 @@
 - `src/theme.css` 색. Moonpil의 초록 팔레트와, Excalidraw의 색을 그것으로 바꾸는 규칙. 설명은 `DESIGN.md`.
 - `public/libraries/` 처음부터 가지고 시작하는 도형 묶음(`.excalidrawlib`). 이 폴더에 파일을 넣거나 빼면 기본 묶음이 바뀐다. 넣는 일은 `src/library.ts`가 한다.
 - `checks/` 확인용 스크립트.
+- `CONTRIBUTING.md` 고친 것을 로컬에서 띄워 확인하는 방법. 에이전트(MCP)를 로컬로 시험하는 방법도 여기에 있다.
 - `LICENSE`, `THIRD-PARTY-NOTICES.md` Moonpil의 라이선스와, 가져다 쓴 것들의 라이선스. 아래 "라이선스"에 있다.
 
 Excalidraw는 `package.json`에 버전을 고정해 두었다(0.18.1). 빌드할 때 `vite.config.ts`가 Excalidraw 코드 안의 색 몇 곳을 바꾸는데, 버전을 올려서 그 자리가 달라지면 빌드가 멈추고 무엇이 달라졌는지 알려 준다.
@@ -27,17 +28,27 @@ npm run dev
 
 `http://127.0.0.1:8788`을 연다. 같은 네트워크의 iPad에서는 터미널에 찍힌 이 컴퓨터의 주소로 연다.
 
+로컬 서버는 Cloudflare에 아무것도 보내지 않고, Cloudflare 계정 없이 돈다. 고친 것을 확인하는 방법과 에이전트를 로컬로 시험하는 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있다.
+
 ## 에이전트 연결 (Claude Code)
 
-처음 한 번, 에이전트에 Moonpil을 등록한다. 로컬 서버를 쓸 때의 주소다. `--scope user`를 붙여야 어느 프로젝트 폴더에서 연 대화에서도 쓸 수 있다.
+처음 한 번, 에이전트에 Moonpil을 등록한다. `--scope user`를 붙여야 어느 프로젝트 폴더에서 연 대화에서도 쓸 수 있다.
 
 ```
-claude mcp add --scope user --transport http moonpil http://127.0.0.1:8788/mcp
+claude mcp add --scope user --transport http moonpil https://moonpil.com/mcp
 ```
 
 그다음부터는 보드 화면의 "에이전트 연결"을 눌러 나오는 문장을 새 Claude Code 대화에 붙여넣거나 입력한다. 연결한 뒤에는 `#1에서 고칠 곳을 빨간 원으로 표시해줘`처럼 `#영역이름`으로 말한다.
 
+로컬 서버는 `moonpil-dev`라는 다른 이름으로 등록한다. 이름이 같으면 운영 주소의 등록과 겹친다([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+```
+claude mcp add --scope user --transport http moonpil-dev http://127.0.0.1:8788/mcp
+```
+
 ## 배포 (Cloudflare)
+
+`moonpil.com`에 올리는 일은 운영용 비공개 저장소의 GitHub Actions가 한다. `main`의 커밋을 받아 타입 검사, 빌드, `wrangler deploy`를 차례로 하고, 첫 화면이 가리키는 스크립트가 내려오는지까지 본다. 아래는 그 배포가 무엇을 하는지와, 자기 Cloudflare 계정에 직접 올려 볼 때의 방법이다. 직접 올릴 때는 `wrangler.jsonc`의 `routes`를 자기 도메인으로 바꾼다.
 
 무료 플랜 계정 하나에 화면, Worker, Durable Object가 모두 올라간다(PRD D6). 서비스 주소는 `https://moonpil.com`이고, `wrangler.jsonc`의 `routes`가 이 도메인을 Worker에 붙인다. 그래서 `moonpil.com`이 있는 Cloudflare 계정에 배포해야 한다. 처음 한 번 그 계정으로 로그인한다.
 
@@ -54,7 +65,7 @@ npm run deploy
 배포한 뒤에 볼 것 (로컬에서는 확인할 수 없는 것들이다):
 
 1. **요청 한도 설정이 무료 플랜에서 되는가.** `wrangler.jsonc`의 `ratelimits`(접속한 곳마다의 한도, F16)가 무료 플랜에서 되는지 문서에 없다. 배포가 이것 때문에 실패하면 그 항목을 빼고 다시 배포한다. 코드는 설정이 없으면 제한하지 않고 돈다.
-2. **에이전트 등록.** 로컬 서버를 `moonpil`이라는 이름으로 등록해 두었다면 먼저 지우거나(`claude mcp remove --scope user moonpil`) 로컬 쪽 이름을 바꾼다. 그다음 배포한 주소로 등록한다. 첫 화면의 "쓰는 법"에 그 주소의 명령이 나온다.
+2. **에이전트 등록.** 배포한 주소로 등록한다. 첫 화면의 "쓰는 법"에 그 주소의 명령이 나온다. 로컬 서버는 `moonpil-dev`라는 다른 이름으로 등록해 둔다.
    ```
    claude mcp add --scope user --transport http moonpil https://moonpil.com/mcp
    ```
