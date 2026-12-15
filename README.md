@@ -1,4 +1,4 @@
-# Pilgi
+# Moonpil
 
 손으로 그린 것을 AI 에이전트와 바로 주고받는 보드. 무엇을 왜 만드는지는 [PRD.md](PRD.md)에 있다.
 
@@ -11,7 +11,7 @@
   - `drawing_guide`: 그리기 전에 한 번 읽는 안내문(`worker/guide.ts`).
   - `draw_shapes`: 도형, 화살표, 글자를 서식과 함께 그린다. `draw_diagram`: Mermaid로 다이어그램을 그린다. `edit_elements`: 있는 요소를 고치거나 지운다. 셋 다 끝나면 영역의 지금 모습을 이미지로 돌려준다.
 - `worker/shapes.ts` 에이전트가 보낸 도형과 고치기 요청의 검사. `src/agentDraw.ts`, `src/agentDiagram.ts`, `src/agentEdit.ts`가 화면에서 실제로 그리고 고친다.
-- `src/theme.css` 색. Pilgi의 초록 팔레트와, Excalidraw의 색을 그것으로 바꾸는 규칙. 설명은 `DESIGN.md`.
+- `src/theme.css` 색. Moonpil의 초록 팔레트와, Excalidraw의 색을 그것으로 바꾸는 규칙. 설명은 `DESIGN.md`.
 - `public/libraries/` 처음부터 가지고 시작하는 도형 묶음(`.excalidrawlib`). 이 폴더에 파일을 넣거나 빼면 기본 묶음이 바뀐다. 넣는 일은 `src/library.ts`가 한다.
 - `checks/` 확인용 스크립트.
 
@@ -28,10 +28,10 @@ npm run dev
 
 ## 에이전트 연결 (Claude Code)
 
-처음 한 번, 에이전트에 Pilgi를 등록한다. 로컬 서버를 쓸 때의 주소다. `--scope user`를 붙여야 어느 프로젝트 폴더에서 연 대화에서도 쓸 수 있다.
+처음 한 번, 에이전트에 Moonpil을 등록한다. 로컬 서버를 쓸 때의 주소다. `--scope user`를 붙여야 어느 프로젝트 폴더에서 연 대화에서도 쓸 수 있다.
 
 ```
-claude mcp add --scope user --transport http pilgi http://127.0.0.1:8788/mcp
+claude mcp add --scope user --transport http moonpil http://127.0.0.1:8788/mcp
 ```
 
 그다음부터는 보드 화면의 "에이전트 연결"을 눌러 나오는 문장을 새 Claude Code 대화에 붙여넣거나 입력한다. 연결한 뒤에는 `#1에서 고칠 곳을 빨간 원으로 표시해줘`처럼 `#영역이름`으로 말한다.
@@ -45,21 +45,21 @@ npx wrangler login
 npm run deploy
 ```
 
-`npm run deploy`는 타입 검사와 빌드를 한 뒤 `wrangler deploy`를 부른다. 끝나면 `https://pilgi.<계정의 하위 도메인>.workers.dev` 주소가 찍힌다. 배포 전에 무엇이 올라가는지만 보려면 `npm run build && npx wrangler deploy --dry-run`을 쓴다.
+`npm run deploy`는 타입 검사와 빌드를 한 뒤 `wrangler deploy`를 부른다. 끝나면 `https://moonpil.<계정의 하위 도메인>.workers.dev` 주소가 찍힌다. 배포 전에 무엇이 올라가는지만 보려면 `npm run build && npx wrangler deploy --dry-run`을 쓴다.
 
 배포한 뒤에 볼 것 (로컬에서는 확인할 수 없는 것들이다):
 
 1. **요청 한도 설정이 무료 플랜에서 되는가.** `wrangler.jsonc`의 `ratelimits`(접속한 곳마다의 한도, F16)가 무료 플랜에서 되는지 문서에 없다. 배포가 이것 때문에 실패하면 그 항목을 빼고 다시 배포한다. 코드는 설정이 없으면 제한하지 않고 돈다.
-2. **에이전트 등록.** 로컬 서버를 `pilgi`라는 이름으로 등록해 두었다면 먼저 지우거나(`claude mcp remove --scope user pilgi`) 로컬 쪽 이름을 바꾼다. 그다음 배포한 주소로 등록한다. 첫 화면의 "쓰는 법"에 그 주소의 명령이 나온다.
+2. **에이전트 등록.** 로컬 서버를 `moonpil`이라는 이름으로 등록해 두었다면 먼저 지우거나(`claude mcp remove --scope user moonpil`) 로컬 쪽 이름을 바꾼다. 그다음 배포한 주소로 등록한다. 첫 화면의 "쓰는 법"에 그 주소의 명령이 나온다.
    ```
-   claude mcp add --scope user --transport http pilgi https://<배포한 주소>/mcp
+   claude mcp add --scope user --transport http moonpil https://<배포한 주소>/mcp
    ```
-3. **확인 스크립트.** 배포한 주소를 `PILGI_URL`로 주고 `browser-smoke`, `browser-regions`, `browser-open`, `agent-scenario-a`, `agent-scenario-b`를 돌린다. 만든 보드는 24시간 뒤 지워지지만 그동안 무료 한도를 쓴다. `server-limits`(보드에 60 MB쯤 올린다)와 `browser-expiry`(짧은 만료가 필요하다)는 배포한 곳에서 돌리지 않는다.
+3. **확인 스크립트.** 배포한 주소를 `MOONPIL_URL`로 주고 `browser-smoke`, `browser-regions`, `browser-open`, `agent-scenario-a`, `agent-scenario-b`를 돌린다. 만든 보드는 24시간 뒤 지워지지만 그동안 무료 한도를 쓴다. `server-limits`(보드에 60 MB쯤 올린다)와 `browser-expiry`(짧은 만료가 필요하다)는 배포한 곳에서 돌리지 않는다.
    ```
-   PILGI_URL=https://<배포한 주소> node checks/browser-smoke.mjs
+   MOONPIL_URL=https://<배포한 주소> node checks/browser-smoke.mjs
    ```
 4. **iPad와 Mac으로 시나리오 A, B.** 보드는 iPad Safari에서 펜으로, Claude Code는 Mac에서. PRD §11의 6단계가 끝나는 기준이다.
-5. **CPU 시간.** 무료 플랜의 Worker는 요청 하나에 CPU 10 ms까지다. 영역 이미지를 돌려주는 MCP 요청이 가장 무겁다(Mac에서 잰 직렬화는 1 ms 안팎). Cloudflare 대시보드의 Workers → pilgi → Metrics에서 CPU 시간과 오류를 본다. Durable Object는 문서상 요청 하나에 30초까지다.
+5. **CPU 시간.** 무료 플랜의 Worker는 요청 하나에 CPU 10 ms까지다. 영역 이미지를 돌려주는 MCP 요청이 가장 무겁다(Mac에서 잰 직렬화는 1 ms 안팎). Cloudflare 대시보드의 Workers → moonpil → Metrics에서 CPU 시간과 오류를 본다. Durable Object는 문서상 요청 하나에 30초까지다.
 6. **만료.** 보드 하나를 만들어 두고 다음 날(25시간 뒤) 그 주소를 연다. "만료된 보드"가 나오면 알람이 돈 것이다.
 7. **사용량.** 대시보드의 Durable Objects 사용량에서 하루 쓰기 행(10만), 요청(10만)을 며칠 본다(PRD §10의 4번).
 
@@ -83,7 +83,7 @@ node checks/server-limits.mjs
 
 ```
 npx wrangler dev --port 8790 --persist-to .wrangler/state-expiry --var BOARD_TTL_MS:20000
-PILGI_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
+MOONPIL_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
 ```
 
 무료 한도를 다 쓴 날의 안내도 시험용 설정으로 본다. `QUOTA_TEST_FROM` 시각(밀리초) 뒤로는 보드 저장소 쓰기가 한도 초과처럼 실패한다(확인용이고 배포에는 넣지 않는다). 서버를 켠 뒤 1분 안에 돌린다.
@@ -91,7 +91,7 @@ PILGI_URL=http://127.0.0.1:8790 node checks/browser-expiry.mjs
 ```
 FROM=$(( $(date +%s) * 1000 + 90000 ))
 npx wrangler dev --port 8792 --persist-to .wrangler/state-quota --var QUOTA_TEST_FROM:$FROM
-PILGI_URL=http://127.0.0.1:8792 PILGI_QUOTA_FROM=$FROM node checks/quota-server.mjs
+MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-server.mjs
 ```
 
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.

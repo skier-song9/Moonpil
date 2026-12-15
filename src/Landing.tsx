@@ -29,7 +29,7 @@ export default function Landing() {
   return (
     <main className="landing">
       <img className="logo" src="/logo.png" alt="" width={160} height={160} />
-      <h1>Pilgi</h1>
+      <h1>Moonpil</h1>
       <p className="tagline">{t("tagline")}</p>
       <button className="button primary" onClick={createBoard} disabled={creating}>
         {creating ? t("creating") : t("newBoard")}
@@ -43,7 +43,7 @@ export default function Landing() {
         <ol>
           <li>
             <p>{t("guideStep1")}</p>
-            <CopyLine code value={`claude mcp add --scope user --transport http pilgi ${location.origin}/mcp`} />
+            <CopyLine code value={`claude mcp add --scope user --transport http moonpil ${location.origin}/mcp`} />
             <p className="guide-note">{t("guideStep1Note")}</p>
           </li>
           <li>

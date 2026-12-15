@@ -1,7 +1,7 @@
 // 에이전트에게 주는 그리기 안내문. drawing_guide 도구가 돌려준다.
-// 도구 설명에 다 넣으면 Pilgi를 쓰지 않는 대화에서도 매번 읽히므로, 그리기 전에 한 번 읽게 따로 두었다.
+// 도구 설명에 다 넣으면 Moonpil을 쓰지 않는 대화에서도 매번 읽히므로, 그리기 전에 한 번 읽게 따로 두었다.
 
-export const DRAWING_GUIDE = `# Drawing on a Pilgi board
+export const DRAWING_GUIDE = `# Drawing on a Moonpil board
 
 The board belongs to the user. They sketch and write on it by hand, and what you add sits next to their work. First decide which of two jobs you are doing.
 

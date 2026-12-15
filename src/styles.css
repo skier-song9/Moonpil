@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
-  color: var(--pilgi-text);
-  background: var(--pilgi-surface);
+  color: var(--moonpil-text);
+  background: var(--moonpil-surface);
 }
 
 html,
@@ -30,7 +30,7 @@ body,
   text-align: center;
 }
 
-/* 로고. 글자 "Pilgi"가 바로 아래에 있으므로 그림에는 대체 글을 붙이지 않는다. */
+/* 로고. 글자 "Moonpil"가 바로 아래에 있으므로 그림에는 대체 글을 붙이지 않는다. */
 .landing .logo {
   width: 160px;
   height: 160px;
@@ -46,16 +46,16 @@ body,
 .tagline {
   margin: 0 0 8px;
   max-width: 30em;
-  color: var(--pilgi-text-muted);
+  color: var(--moonpil-text-muted);
   line-height: 1.5;
 }
 
 .button {
   display: inline-block;
   padding: 12px 22px;
-  border: 1px solid var(--pilgi-border-strong);
+  border: 1px solid var(--moonpil-border-strong);
   border-radius: 10px;
-  background: var(--pilgi-surface);
+  background: var(--moonpil-surface);
   color: inherit;
   font: inherit;
   text-decoration: none;
@@ -63,26 +63,26 @@ body,
 }
 
 .button.primary {
-  border-color: var(--pilgi-primary);
-  background: var(--pilgi-primary);
-  color: var(--pilgi-on-primary);
+  border-color: var(--moonpil-primary);
+  background: var(--moonpil-primary);
+  color: var(--moonpil-on-primary);
   font-weight: 600;
 }
 
 .button.primary:hover:not(:disabled) {
-  border-color: var(--pilgi-primary-hover);
-  background: var(--pilgi-primary-hover);
+  border-color: var(--moonpil-primary-hover);
+  background: var(--moonpil-primary-hover);
 }
 
 .button.primary:active:not(:disabled) {
-  border-color: var(--pilgi-primary-active);
-  background: var(--pilgi-primary-active);
+  border-color: var(--moonpil-primary-active);
+  background: var(--moonpil-primary-active);
 }
 
 .button:focus-visible,
 .top-button:focus-visible,
 .lang-switch:focus-visible {
-  outline: 3px solid var(--pilgi-focus-ring);
+  outline: 3px solid var(--moonpil-focus-ring);
   outline-offset: 2px;
 }
 
@@ -93,16 +93,16 @@ body,
 
 .error {
   margin: 0;
-  color: var(--pilgi-danger);
+  color: var(--moonpil-danger);
 }
 
 .guide {
   width: min(560px, 100%);
   margin-top: 24px;
   padding: 20px 24px;
-  border: 1px solid var(--pilgi-border);
+  border: 1px solid var(--moonpil-border);
   border-radius: 12px;
-  background: var(--pilgi-surface);
+  background: var(--moonpil-surface);
   text-align: left;
 }
 
@@ -126,7 +126,7 @@ body,
 }
 
 .guide-note {
-  color: var(--pilgi-text-muted);
+  color: var(--moonpil-text-muted);
   font-size: 13px;
 }
 
@@ -138,7 +138,7 @@ body,
   margin-top: 24px;
   border: 0;
   background: none;
-  color: var(--pilgi-text-muted);
+  color: var(--moonpil-text-muted);
   font: inherit;
   font-size: 14px;
   text-decoration: underline;
@@ -155,8 +155,8 @@ body,
   height: 36px;
   padding: 0 12px;
   border-radius: 8px;
-  background: var(--pilgi-surface-hover);
-  color: var(--pilgi-text-muted);
+  background: var(--moonpil-surface-hover);
+  color: var(--moonpil-text-muted);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -185,7 +185,7 @@ body,
   width: min(560px, calc(100vw - 32px));
   padding: 12px 16px;
   border-radius: 8px;
-  background: var(--pilgi-danger);
+  background: var(--moonpil-danger);
   color: #ffffff;
   font-size: 14px;
   line-height: 1.5;
@@ -204,22 +204,22 @@ body,
 }
 
 .sync-expired .sync-dot {
-  background: var(--pilgi-danger);
+  background: var(--moonpil-danger);
 }
 
 .sync-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--pilgi-idle);
+  background: var(--moonpil-idle);
 }
 
 .sync-connected .sync-dot {
-  background: var(--pilgi-success);
+  background: var(--moonpil-success);
 }
 
 .sync-offline .sync-dot {
-  background: var(--pilgi-danger);
+  background: var(--moonpil-danger);
 }
 
 .menu {
@@ -234,8 +234,8 @@ body,
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  background: var(--pilgi-surface-low);
-  color: var(--pilgi-text);
+  background: var(--moonpil-surface-low);
+  color: var(--moonpil-text);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -247,8 +247,8 @@ body,
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: var(--pilgi-primary);
-  color: var(--pilgi-on-primary);
+  background: var(--moonpil-primary);
+  color: var(--moonpil-on-primary);
   font-size: 12px;
   line-height: 18px;
   text-align: center;
@@ -264,11 +264,11 @@ body,
   overflow-y: auto;
   box-sizing: border-box;
   padding: 10px;
-  border: 1px solid var(--pilgi-border);
+  border: 1px solid var(--moonpil-border);
   border-radius: 12px;
-  background: var(--pilgi-surface);
-  color: var(--pilgi-text);
-  box-shadow: var(--pilgi-shadow);
+  background: var(--moonpil-surface);
+  color: var(--moonpil-text);
+  box-shadow: var(--moonpil-shadow);
   text-align: left;
 }
 
@@ -293,7 +293,7 @@ body,
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--pilgi-text);
+  color: var(--moonpil-text);
   font: inherit;
   font-size: 14px;
   text-align: left;
@@ -310,7 +310,7 @@ body,
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--pilgi-text-muted);
+  color: var(--moonpil-text-muted);
   font-size: 15px;
   cursor: pointer;
 }
@@ -318,7 +318,7 @@ body,
 .region-name:hover,
 .region-new:hover,
 .region-edit:hover {
-  background: var(--pilgi-surface-hover);
+  background: var(--moonpil-surface-hover);
 }
 
 .region-rename {
@@ -334,17 +334,17 @@ body,
   min-width: 0;
   height: 32px;
   padding: 0 8px;
-  border: 1px solid var(--pilgi-border-strong);
+  border: 1px solid var(--moonpil-border-strong);
   border-radius: 8px;
-  background: var(--pilgi-surface);
-  color: var(--pilgi-text);
+  background: var(--moonpil-surface);
+  color: var(--moonpil-text);
   font: inherit;
   font-size: 14px;
 }
 
 .region-rename input:focus {
-  border-color: var(--pilgi-primary);
-  outline: 2px solid var(--pilgi-focus-ring);
+  border-color: var(--moonpil-primary);
+  outline: 2px solid var(--moonpil-focus-ring);
 }
 
 .region-rename button {
@@ -352,8 +352,8 @@ body,
   padding: 0 10px;
   border: 0;
   border-radius: 8px;
-  background: var(--pilgi-primary);
-  color: var(--pilgi-on-primary);
+  background: var(--moonpil-primary);
+  color: var(--moonpil-on-primary);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -362,7 +362,7 @@ body,
 
 .region-error {
   margin: 2px 10px 6px;
-  color: var(--pilgi-danger);
+  color: var(--moonpil-danger);
   font-size: 12px;
 }
 
@@ -373,7 +373,7 @@ body,
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--pilgi-text);
+  color: var(--moonpil-text);
   font: inherit;
   font-size: 14px;
   text-align: left;
@@ -382,32 +382,32 @@ body,
 
 .region-panel li button:hover,
 .region-new:hover {
-  background: var(--pilgi-surface-hover);
+  background: var(--moonpil-surface-hover);
 }
 
 .region-new {
-  color: var(--pilgi-primary);
+  color: var(--moonpil-primary);
   font-weight: 600;
 }
 
 .panel-help {
   margin: 8px 10px 4px;
-  color: var(--pilgi-text-muted);
+  color: var(--moonpil-text-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .muted {
-  color: var(--pilgi-text-faint);
+  color: var(--moonpil-text-faint);
 }
 
 .top-button.accent {
-  background: var(--pilgi-primary);
-  color: var(--pilgi-on-primary);
+  background: var(--moonpil-primary);
+  color: var(--moonpil-on-primary);
 }
 
 .top-button.accent:hover {
-  background: var(--pilgi-primary-hover);
+  background: var(--moonpil-primary-hover);
 }
 
 .connect-panel {
@@ -424,7 +424,7 @@ body,
 .connect-panel h2:not(:first-child) {
   margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px solid var(--pilgi-border);
+  border-top: 1px solid var(--moonpil-border);
 }
 
 .pair-code {
@@ -443,9 +443,9 @@ body,
   gap: 8px;
   margin: 6px 10px;
   padding: 6px 6px 6px 10px;
-  border: 1px solid var(--pilgi-border);
+  border: 1px solid var(--moonpil-border);
   border-radius: 8px;
-  background: var(--pilgi-surface-sunken);
+  background: var(--moonpil-surface-sunken);
 }
 
 .copy-value {
@@ -469,8 +469,8 @@ body,
   padding: 0 10px;
   border: 0;
   border-radius: 6px;
-  background: var(--pilgi-surface-low);
-  color: var(--pilgi-text);
+  background: var(--moonpil-surface-low);
+  color: var(--moonpil-text);
   font: inherit;
   font-size: 12px;
   font-weight: 600;

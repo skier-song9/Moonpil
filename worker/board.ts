@@ -695,7 +695,7 @@ export class Board extends DurableObject<Env> {
       throw error;
     }
     this.expiresAt = expiresAt;
-    this.ctx.storage.setAlarm(expiresAt).catch((error) => console.error("Pilgi: 알람을 걸지 못함", error));
+    this.ctx.storage.setAlarm(expiresAt).catch((error) => console.error("Moonpil: 알람을 걸지 못함", error));
     for (const ws of this.ctx.getWebSockets()) this.send(ws, { type: "expiry", expiresAt });
   }
 

@@ -30,9 +30,9 @@ const ko = {
   connectAgent: "에이전트 연결",
   connectSessionTitle: "이 보드를 에이전트 대화에 연결",
   connectSessionHelp: "아래 문장을 에이전트 대화에 붙여넣거나 그대로 입력하세요. 코드는 10분 동안 유효합니다.",
-  connectSentence: "Pilgi 보드 {code}에 연결해줘",
+  connectSentence: "Moonpil 보드 {code}에 연결해줘",
   connectThen: "연결한 뒤에는 \"#1에서 고칠 곳을 표시해줘\"처럼 #영역이름으로 말하면 됩니다.",
-  connectSetupTitle: "처음 한 번: 에이전트에 Pilgi 등록",
+  connectSetupTitle: "처음 한 번: 에이전트에 Moonpil 등록",
   connectSetupHelp: "Claude Code를 쓰는 컴퓨터의 터미널에서 실행하세요.",
   connectLoading: "코드를 만드는 중…",
   connectFailed: "코드를 만들지 못했습니다. 연결을 확인하고 다시 열어 주세요.",
@@ -45,8 +45,8 @@ const ko = {
   tooManyImages: "이 보드에 넣을 수 있는 이미지 수를 넘었습니다. 이 이미지는 저장되지 않습니다.",
   language: "언어",
   guideTitle: "쓰는 법",
-  guideStep1: "처음 한 번, Claude Code를 쓰는 컴퓨터의 터미널에서 Pilgi를 등록합니다.",
-  guideStep1Note: "--scope user가 있어야 어느 폴더에서 연 대화에서도 Pilgi를 쓸 수 있습니다.",
+  guideStep1: "처음 한 번, Claude Code를 쓰는 컴퓨터의 터미널에서 Moonpil을 등록합니다.",
+  guideStep1Note: "--scope user가 있어야 어느 폴더에서 연 대화에서도 Moonpil을 쓸 수 있습니다.",
   guideStep2: "새 보드를 만들고, 오른쪽 위의 \"에이전트 연결\"을 눌러 나오는 문장을 Claude Code 대화에 붙여넣습니다. 보드는 iPad에, Claude Code는 노트북에 있다면 화면의 8자리 코드를 노트북에서 직접 쳐도 됩니다.",
   guideStep3: "에이전트에게 보여 줄 부분을 영역으로 감싸면 1, 2, … 이름이 붙습니다. 에이전트에게는 #이름으로 말합니다. 보드 전체는 #all입니다.",
   guideExample: "\"#1에서 고칠 곳을 빨간 원으로 표시해줘\"",
@@ -64,7 +64,7 @@ const en: typeof ko = {
   checking: "Opening the board…",
   boardMissing: "Board not found. The address is wrong or the board has expired.",
   boardError: "Could not open the board. Check your connection and reload.",
-  quotaExhausted: "Pilgi is still in beta, and today's free capacity has been used up. We plan to expand the service soon. Thank you for using Pilgi.",
+  quotaExhausted: "Moonpil is still in beta, and today's free capacity has been used up. We plan to expand the service soon. Thank you for using Moonpil.",
   backHome: "Home",
   statusConnecting: "Connecting",
   statusConnected: "Saved",
@@ -88,9 +88,9 @@ const en: typeof ko = {
   connectAgent: "Connect agent",
   connectSessionTitle: "Connect this board to your agent chat",
   connectSessionHelp: "Paste or type this sentence into your agent chat. The code is valid for 10 minutes.",
-  connectSentence: "Connect to Pilgi board {code}",
+  connectSentence: "Connect to Moonpil board {code}",
   connectThen: "After that, refer to a region by #name, for example \"mark what to fix in #1\".",
-  connectSetupTitle: "First time only: add Pilgi to your agent",
+  connectSetupTitle: "First time only: add Moonpil to your agent",
   connectSetupHelp: "Run this in a terminal on the computer where you use Claude Code.",
   connectLoading: "Getting a code…",
   connectFailed: "Could not get a code. Check your connection and open this panel again.",
@@ -103,8 +103,8 @@ const en: typeof ko = {
   tooManyImages: "This board has reached its image limit. This image will not be saved.",
   language: "Language",
   guideTitle: "How to use",
-  guideStep1: "Once, add Pilgi to Claude Code in a terminal on the computer where you use it.",
-  guideStep1Note: "--scope user lets you use Pilgi in a chat started from any folder.",
+  guideStep1: "Once, add Moonpil to Claude Code in a terminal on the computer where you use it.",
+  guideStep1Note: "--scope user lets you use Moonpil in a chat started from any folder.",
   guideStep2: "Create a board, press \"Connect agent\" at the top right, and paste the sentence it shows into your Claude Code chat. If the board is on an iPad and Claude Code is on a laptop, you can type the 8-character code on the laptop instead.",
   guideStep3: "Wrap the part you want your agent to see in a region; regions are named 1, 2, and so on. Refer to a region by #name. The whole board is #all.",
   guideExample: "\"Circle in red what I should fix in #1\"",
@@ -117,7 +117,7 @@ const en: typeof ko = {
 export type Lang = "ko" | "en";
 export type MessageKey = keyof typeof ko;
 
-const STORAGE_KEY = "pilgi.lang";
+const STORAGE_KEY = "moonpil.lang";
 
 function detect(): Lang {
   try {

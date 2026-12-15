@@ -236,7 +236,7 @@ export default function BoardPage({ code }: { code: string }) {
           <MainMenu.DefaultItems.ToggleTheme />
           <MainMenu.DefaultItems.ChangeCanvasBackground />
           <MainMenu.Separator />
-          {/* 언어. Excalidraw의 언어 목록과 같은 모양을 쓰되, Pilgi가 지원하는 두 언어만 둔다. */}
+          {/* 언어. Excalidraw의 언어 목록과 같은 모양을 쓰되, Moonpil이 지원하는 두 언어만 둔다. */}
           <MainMenu.ItemCustom>
             <select
               className="dropdown-select dropdown-select__language"

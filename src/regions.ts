@@ -222,7 +222,7 @@ function describeElements(
       if (element.startBinding) item.from = element.startBinding.elementId;
       if (element.endBinding) item.to = element.endBinding.elementId;
     }
-    if (element.customData?.pilgi === "agent") item.agent = true;
+    if (element.customData?.moonpil === "agent") item.agent = true;
     described.push(item);
   }
   return described;
@@ -358,7 +358,7 @@ export class RegionSnapshots {
       return this.running;
     }
     this.running = this.pass()
-      .catch((error) => console.warn("[pilgi] 영역을 올리지 못했다", error))
+      .catch((error) => console.warn("[moonpil] 영역을 올리지 못했다", error))
       .finally(() => {
         this.running = null;
         if (this.again && !this.stopped) {

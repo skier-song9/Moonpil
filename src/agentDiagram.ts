@@ -13,7 +13,7 @@ const GAP_BELOW_CONTENT = 48;
  * 자리 배치는 Mermaid가 한다. 놓을 곳을 안 주면 있던 내용의 아래에 놓는다.
  */
 export async function drawDiagram(api: ExcalidrawImperativeAPI, request: DrawRequest): Promise<DrawReply> {
-  const prefix = `pilgi-${request.id}-d`;
+  const prefix = `moonpil-${request.id}-d`;
   const summarize = (elements: readonly ExcalidrawElement[]) =>
     elements
       .filter((element) => !element.isDeleted && !("containerId" in element && element.containerId))
@@ -81,7 +81,7 @@ export async function drawDiagram(api: ExcalidrawImperativeAPI, request: DrawReq
         ...element,
         x: element.x + dx,
         y: element.y + dy,
-        customData: { ...(element.customData ?? {}), pilgi: "agent" },
+        customData: { ...(element.customData ?? {}), moonpil: "agent" },
       }) as ExcalidrawElement,
   );
   const finished = assignFrame(created, target.frame);
