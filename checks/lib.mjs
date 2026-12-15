@@ -34,8 +34,12 @@ export function checker() {
   };
 }
 
-/** 설치된 Chrome을 화면 없이 띄운다. 평소 쓰는 프로필은 건드리지 않는다. */
-export async function withBrowser(run) {
+/**
+ * 설치된 Chrome을 화면 없이 띄운다. 평소 쓰는 프로필은 건드리지 않는다.
+ * 새 프로필에서는 보드를 열 때마다 시작 가이드가 뜬다. 가이드를 보는 확인(browser-guide)만 `guide: true`로 켜 두고,
+ * 나머지는 "다시는 보지 않기"를 누른 기기처럼 꺼 둔다.
+ */
+export async function withBrowser(run, { guide = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "moonpil-check-"));
   const browser = await puppeteer.launch({
     executablePath: CHROME,
@@ -46,6 +50,15 @@ export async function withBrowser(run) {
   });
   try {
     const page = await browser.newPage();
+    if (!guide) {
+      await page.evaluateOnNewDocument(() => {
+        try {
+          localStorage.setItem("moonpil.guide", "off");
+        } catch {
+          // 저장소가 없는 문서(about:blank)에서는 할 일이 없다.
+        }
+      });
+    }
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(String(error)));
     page.on("console", (message) => {

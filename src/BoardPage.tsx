@@ -16,6 +16,7 @@ import { handleAgentRequest } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
 import { LIBRARY_RETURN_PATH, installDefaultLibraries, libraryAdapter, rememberBoard } from "./library";
 import { ConnectMenu, ExpiredBanner, FullBanner, QuotaBanner, RegionMenu, SyncBadge } from "./panels";
+import { StartGuide } from "./guide";
 import { isQuotaResponse } from "./quota";
 import { excalidrawLangCode, lang, switchLang, t, type Lang } from "./i18n";
 
@@ -60,11 +61,12 @@ export default function BoardPage({ code }: { code: string }) {
   const regionsKeyRef = useRef("");
 
   // 열린 패널은 그 밖을 누르면 닫힌다. 버튼과 패널을 함께 감싼 .menu 안을 누른 것은 그쪽이 처리한다.
+  // 시작 가이드의 "다음"을 누를 때도 닫지 않는다. 가이드가 열어 보라고 한 패널이 닫히면 안 된다.
   // 캔버스가 누름을 가로채도 들리도록, 그리고 펜과 손가락에도 듣도록 pointerdown을 캡처 단계에서 듣는다.
   useEffect(() => {
     if (!openMenu) return;
     const closeIfOutside = (event: PointerEvent) => {
-      if (event.target instanceof Element && event.target.closest(".menu")) return;
+      if (event.target instanceof Element && event.target.closest(".menu, .start-guide")) return;
       setOpenMenu(null);
     };
     document.addEventListener("pointerdown", closeIfOutside, true);
@@ -263,6 +265,7 @@ export default function BoardPage({ code }: { code: string }) {
           </MainMenu.ItemCustom>
         </MainMenu>
       </Excalidraw>
+      {api && <StartGuide />}
       {status === "expired" && <ExpiredBanner />}
       {status !== "expired" && quota && <QuotaBanner onClose={() => setQuota(false)} />}
       {status !== "expired" && !quota && full && <FullBanner onClose={() => setFull(false)} />}
