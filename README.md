@@ -38,25 +38,28 @@ claude mcp add --scope user --transport http moonpil http://127.0.0.1:8788/mcp
 
 ## 배포 (Cloudflare)
 
-무료 플랜 계정 하나에 화면, Worker, Durable Object가 모두 올라간다(PRD D6). 처음 한 번 로그인한다.
+무료 플랜 계정 하나에 화면, Worker, Durable Object가 모두 올라간다(PRD D6). 서비스 주소는 `https://moonpil.com`이고, `wrangler.jsonc`의 `routes`가 이 도메인을 Worker에 붙인다. 그래서 `moonpil.com`이 있는 Cloudflare 계정에 배포해야 한다. 처음 한 번 그 계정으로 로그인한다.
 
 ```
-npx wrangler login
+npx wrangler auth create moonpil
+npx wrangler auth activate moonpil .
 npm run deploy
 ```
 
-`npm run deploy`는 타입 검사와 빌드를 한 뒤 `wrangler deploy`를 부른다. 끝나면 `https://moonpil.<계정의 하위 도메인>.workers.dev` 주소가 찍힌다. 배포 전에 무엇이 올라가는지만 보려면 `npm run build && npx wrangler deploy --dry-run`을 쓴다.
+`auth create`는 브라우저를 열어 승인을 받고 `moonpil`이라는 이름의 로그인을 따로 만든다. 이미 있는 다른 계정의 로그인(`default`)은 그대로 남는다. `auth activate`는 이 폴더에서 그 로그인을 쓰게 한다. Cloudflare 계정이 하나뿐이면 `npx wrangler login`만 해도 된다. 새로 만든 계정은 대시보드의 Workers & Pages를 한 번 열어야 배포를 받는다(열지 않으면 "You need a workers.dev subdomain"으로 거절된다).
+
+`npm run deploy`는 타입 검사와 빌드를 한 뒤 `wrangler deploy`를 부른다. 끝나면 `https://moonpil.com`에서 열린다. DNS 레코드와 인증서는 Cloudflare가 만들고, 처음에는 인증서가 나올 때까지 몇 분 걸릴 수 있다. `workers.dev` 주소는 열지 않는다(`workers_dev: false`). 배포 전에 무엇이 올라가는지만 보려면 `npm run build && npx wrangler deploy --dry-run`을 쓴다.
 
 배포한 뒤에 볼 것 (로컬에서는 확인할 수 없는 것들이다):
 
 1. **요청 한도 설정이 무료 플랜에서 되는가.** `wrangler.jsonc`의 `ratelimits`(접속한 곳마다의 한도, F16)가 무료 플랜에서 되는지 문서에 없다. 배포가 이것 때문에 실패하면 그 항목을 빼고 다시 배포한다. 코드는 설정이 없으면 제한하지 않고 돈다.
 2. **에이전트 등록.** 로컬 서버를 `moonpil`이라는 이름으로 등록해 두었다면 먼저 지우거나(`claude mcp remove --scope user moonpil`) 로컬 쪽 이름을 바꾼다. 그다음 배포한 주소로 등록한다. 첫 화면의 "쓰는 법"에 그 주소의 명령이 나온다.
    ```
-   claude mcp add --scope user --transport http moonpil https://<배포한 주소>/mcp
+   claude mcp add --scope user --transport http moonpil https://moonpil.com/mcp
    ```
 3. **확인 스크립트.** 배포한 주소를 `MOONPIL_URL`로 주고 `browser-smoke`, `browser-regions`, `browser-open`, `agent-scenario-a`, `agent-scenario-b`를 돌린다. 만든 보드는 24시간 뒤 지워지지만 그동안 무료 한도를 쓴다. `server-limits`(보드에 60 MB쯤 올린다)와 `browser-expiry`(짧은 만료가 필요하다)는 배포한 곳에서 돌리지 않는다.
    ```
-   MOONPIL_URL=https://<배포한 주소> node checks/browser-smoke.mjs
+   MOONPIL_URL=https://moonpil.com node checks/browser-smoke.mjs
    ```
 4. **iPad와 Mac으로 시나리오 A, B.** 보드는 iPad Safari에서 펜으로, Claude Code는 Mac에서. PRD §11의 6단계가 끝나는 기준이다.
 5. **CPU 시간.** 무료 플랜의 Worker는 요청 하나에 CPU 10 ms까지다. 영역 이미지를 돌려주는 MCP 요청이 가장 무겁다(Mac에서 잰 직렬화는 1 ms 안팎). Cloudflare 대시보드의 Workers → moonpil → Metrics에서 CPU 시간과 오류를 본다. Durable Object는 문서상 요청 하나에 30초까지다.
