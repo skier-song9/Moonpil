@@ -59,6 +59,18 @@ export default function BoardPage({ code }: { code: string }) {
   }, [code]);
   const regionsKeyRef = useRef("");
 
+  // 열린 패널은 그 밖을 누르면 닫힌다. 버튼과 패널을 함께 감싼 .menu 안을 누른 것은 그쪽이 처리한다.
+  // 캔버스가 누름을 가로채도 들리도록, 그리고 펜과 손가락에도 듣도록 pointerdown을 캡처 단계에서 듣는다.
+  useEffect(() => {
+    if (!openMenu) return;
+    const closeIfOutside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest(".menu")) return;
+      setOpenMenu(null);
+    };
+    document.addEventListener("pointerdown", closeIfOutside, true);
+    return () => document.removeEventListener("pointerdown", closeIfOutside, true);
+  }, [openMenu]);
+
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/boards/${code}`)
