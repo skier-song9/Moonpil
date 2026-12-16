@@ -96,7 +96,8 @@ body,
   color: var(--moonpil-danger);
 }
 
-.guide {
+/* 첫 화면의 쓰는 법. 시작 가이드(.guide-*)와 이름이 겹치면 말풍선 모양이 여기에도 먹는다. */
+.howto {
   width: min(560px, 100%);
   margin-top: 24px;
   padding: 20px 24px;
@@ -106,31 +107,31 @@ body,
   text-align: left;
 }
 
-.guide h2 {
+.howto h2 {
   margin: 0 0 8px;
   font-size: 16px;
 }
 
-.guide ol {
+.howto ol {
   margin: 0;
   padding-left: 20px;
 }
 
-.guide li {
+.howto li {
   margin: 12px 0;
 }
 
-.guide p {
+.howto p {
   margin: 0 0 6px;
   line-height: 1.5;
 }
 
-.guide-note {
+.howto-note {
   color: var(--moonpil-text-muted);
   font-size: 13px;
 }
 
-.guide-example {
+.howto-example {
   font-style: italic;
 }
 
