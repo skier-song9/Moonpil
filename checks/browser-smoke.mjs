@@ -22,12 +22,34 @@ const { check, finish } = checker();
 await withBrowser(async (page, pageErrors) => {
   // 첫 화면의 쓰는 법: 이 서버 주소로 된 등록 명령과 #이름 안내 (F14).
   await page.goto(BASE, { waitUntil: "networkidle0" });
-  const guide = await page.$eval(".guide", (element) => element.textContent).catch(() => "");
+  const guide = await page.$eval(".howto", (element) => element.textContent).catch(() => "");
   check(
     "첫 화면에 이 서버 주소로 된 등록 명령과 #이름 안내가 있다",
     guide.includes(`claude mcp add --scope user --transport http moonpil ${BASE}/mcp`) && guide.includes("#all"),
     guide.slice(0, 60),
   );
+
+  // 쓰는 법의 글이 서로 겹치거나 상자 밖으로 나가지 않는다. 넓은 화면과 휴대폰 너비에서 본다.
+  for (const width of [1280, 390]) {
+    await page.setViewport({ width, height: 800 });
+    const broken = await page.evaluate(() => {
+      const section = document.querySelector(".howto");
+      const outer = section.getBoundingClientRect();
+      const blocks = [...section.querySelectorAll("h2, p, .copy-line")].map((element) => ({
+        text: element.textContent.slice(0, 20),
+        box: element.getBoundingClientRect(),
+      }));
+      const bad = blocks.filter(
+        ({ box }, i) =>
+          box.left < outer.left || box.right > outer.right + 0.5 || box.bottom > outer.bottom + 0.5 ||
+          (i > 0 && box.top < blocks[i - 1].box.bottom - 0.5),
+      );
+      return blocks.length < 7 ? [`글이 ${blocks.length}개뿐`] : bad.map(({ text }) => text);
+    });
+    check(`첫 화면의 쓰는 법이 겹치거나 넘치지 않는다 (너비 ${width})`, broken.length === 0, broken.join(" / "));
+    if (shotDir) await page.screenshot({ path: join(shotDir, `smoke-0-landing-${width}.png`), fullPage: true });
+  }
+  await page.setViewport({ width: 1280, height: 800 });
 
   const code = await openNewBoard(page);
   check("새 보드가 만들어지고 서버와 연결된다", /^[a-z0-9]{24}$/.test(code), code);
