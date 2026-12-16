@@ -9,6 +9,22 @@
 
 `moonpil.com`은 Cloudflare 무료 플랜의 하루 한도를 실제 사용자와 나눠 쓴다. 개발하면서 만드는 보드와 에이전트 요청이 그 한도를 쓰지 않도록, 시험은 모두 아래의 로컬 서버로 한다. 화면도 에이전트(MCP)도 로컬 서버 하나로 다 볼 수 있다.
 
+## 구조
+
+- `src/` 화면. React와 Excalidraw로 만든 캔버스.
+- `worker/` 서버. Cloudflare Worker와, 보드마다 하나씩 뜨는 Durable Object.
+- `worker/mcp.ts` 에이전트가 쓰는 MCP 서버(`/mcp`). 도구는 일곱 개다.
+  - `connect_board`, `list_regions`, `read_region`: 보드에 연결하고 영역을 본다.
+  - `drawing_guide`: 그리기 전에 한 번 읽는 안내문(`worker/guide.ts`).
+  - `draw_shapes`: 도형, 화살표, 글자를 서식과 함께 그린다. `draw_diagram`: Mermaid로 다이어그램을 그린다. `edit_elements`: 있는 요소를 고치거나 지운다. 셋 다 끝나면 영역의 지금 모습을 이미지로 돌려준다.
+- `worker/shapes.ts` 에이전트가 보낸 도형과 고치기 요청의 검사. `src/agentDraw.ts`, `src/agentDiagram.ts`, `src/agentEdit.ts`가 화면에서 실제로 그리고 고친다.
+- `src/theme.css` 색. Moonpil의 초록 팔레트와, Excalidraw의 색을 그것으로 바꾸는 규칙. 설명은 `DESIGN.md`.
+- `public/libraries/` 처음부터 가지고 시작하는 도형 묶음(`.excalidrawlib`). 이 폴더에 파일을 넣거나 빼면 기본 묶음이 바뀐다. 넣는 일은 `src/library.ts`가 한다.
+- `checks/` 확인용 스크립트. 설명은 [checks/README.md](checks/README.md)에 있다.
+- `docs/images/` README에 넣는 그림. `brand/` 로고의 원본과 어두운 바탕용 판.
+
+Excalidraw는 `package.json`에 버전을 고정해 두었다(0.18.1). 빌드할 때 `vite.config.ts`가 Excalidraw 코드 안의 색 몇 곳을 바꾸는데, 버전을 올려서 그 자리가 달라지면 빌드가 멈추고 무엇이 달라졌는지 알려 준다.
+
 ## 로컬 서버 띄우기
 
 Node.js와 npm이 있으면 된다(운영 배포는 Node.js 26으로 빌드한다). Cloudflare 계정이나 로그인은 필요 없다.
@@ -59,7 +75,7 @@ codex mcp add moonpil-dev --url http://127.0.0.1:8788/mcp
 ## PR을 올리기 전에
 
 1. **직접 본다.** 로컬 서버에서 고친 곳을 눌러 본다. 화면이 달라졌으면 스크린샷을 PR에 붙인다.
-2. **타입 검사와 확인을 모두 돌린다.** 하나라도 실패하면 PR을 올리지 않는다. 명령과 각 확인이 보는 것은 [README의 "확인"](README.md#확인)에 있다.
+2. **타입 검사와 확인을 모두 돌린다.** 하나라도 실패하면 PR을 올리지 않는다. 명령과 각 확인이 보는 것은 [checks/README.md](checks/README.md)에 있다.
    ```
    npm run typecheck
    node checks/browser-smoke.mjs
@@ -72,7 +88,7 @@ codex mcp add moonpil-dev --url http://127.0.0.1:8788/mcp
 - **Chrome이 있어야 한다.** `browser-*.mjs`는 설치된 Chrome을 화면 없이 띄운다. macOS의 기본 자리가 아니면 `CHROME_PATH`로 알려 준다.
 - **`webkit-toolbar.swift`는 macOS에서만 돈다.** 다른 운영체제에서는 건너뛰고, 건너뛰었다고 PR에 적는다.
 - **`browser-library.mjs`만 바깥 사이트에 간다.** `libraries.excalidraw.com`에서 묶음 하나를 받아 온다.
-- **`browser-expiry.mjs`와 `quota-server.mjs`는 서버를 따로 띄운다.** 방법은 README에 있다.
+- **`browser-expiry.mjs`와 `quota-server.mjs`는 서버를 따로 띄운다.** 방법은 [checks/README.md](checks/README.md)에 있다.
 - **`MOONPIL_URL`을 운영 주소로 주지 않는다.** 확인이 보드를 만들어 운영 한도를 쓴다. 배포한 뒤의 확인은 관리자가 한다.
 
 ## PR을 머지하기 전에
@@ -89,7 +105,7 @@ PR 본문의 "직접 봐야 할 것"을 따라 눌러 보고, 필요한 확인�
 
 ## 배포
 
-`moonpil.com`에 올리는 일은 관리자가 한다. `main`에 머지된 커밋을 운영용 비공개 저장소의 GitHub Actions가 받아서 타입 검사, 빌드, 배포를 한다. 기여하는 사람이 배포할 일은 없다.
+`moonpil.com`에 올리는 일은 관리자가 한다. `main`에 머지된 커밋을 운영용 비공개 저장소의 GitHub Actions가 받아서 타입 검사, 빌드, 배포를 한다. 기여하는 사람이 배포할 일은 없다. 자기 Cloudflare 계정에 올려 보려면 `wrangler.jsonc`의 `routes`를 자기 도메인으로 바꾸고 `npm run deploy`를 쓴다.
 
 ## 라이선스
 
