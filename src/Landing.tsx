@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { lang, switchLang, t } from "./i18n";
-import { CopyLine } from "./panels";
+import { CopyLine, QuotaNext } from "./panels";
 import { isQuotaResponse } from "./quota";
 
 export default function Landing() {
@@ -35,7 +35,12 @@ export default function Landing() {
         {creating ? t("creating") : t("newBoard")}
       </button>
       {failed === "error" && <p className="error">{t("createFailed")}</p>}
-      {failed === "quota" && <p className="error quota-message">{t("quotaExhausted")}</p>}
+      {failed === "quota" && (
+        <p className="error quota-message">
+          {t("quotaExhausted")}
+          <QuotaNext />
+        </p>
+      )}
 
       {/* 처음 쓰는 사람을 위한 안내 (F14). 등록은 한 번, 그 뒤로는 보드마다 연결 문장을 붙여넣는다. */}
       <section className="howto">

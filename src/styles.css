@@ -96,6 +96,17 @@ body,
   color: var(--moonpil-danger);
 }
 
+/* 한도 안내 뒤에 붙는 줄. 안내문의 글자색을 따른다(빨간 글, 또는 빨간 바탕의 흰 글). */
+.quota-next {
+  display: block;
+  margin-top: 6px;
+}
+
+.quota-next a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* 첫 화면의 쓰는 법. 시작 가이드(.guide-*)와 이름이 겹치면 말풍선 모양이 여기에도 먹는다. */
 .howto {
   width: min(560px, 100%);
