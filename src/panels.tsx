@@ -344,10 +344,11 @@ export function QuotaBanner({ onClose }: { onClose(): void }) {
   return (
     <div className="expired-banner quota-banner" role="alert">
       {t("quotaExhausted")}
-      <QuotaNext />
+      {/* 닫기 단추는 안내문의 끝줄에 붙는다. 그 뒤에 두어야 단추가 혼자 아랫줄로 밀리지 않는다. */}
       <button className="banner-close" onClick={onClose} aria-label={t("close")}>
         ×
       </button>
+      <QuotaNext />
     </div>
   );
 }
