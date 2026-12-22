@@ -401,7 +401,8 @@ async function readRegion(env: Env, args: Record<string, unknown>): Promise<Tool
   const board = boardArgument(args);
   if (!board) return failure(NO_BOARD);
   if (typeof args.region !== "string" || args.region.trim() === "") return failure("`region` is required.");
-  const result = await boardStub(env, board).regionRead(args.region);
+  // 에이전트가 읽겠다고 부른 것만 "읽었다"로 센다. 그린 뒤에 결과를 보여 주려고 읽는 것(describeDraw)은 세지 않는다.
+  const result = await boardStub(env, board).regionRead(args.region, true);
   if (!result) return failure(NO_BOARD);
   if ("rateLimited" in result) return failure(RATE_LIMITED);
   if ("notFound" in result) {

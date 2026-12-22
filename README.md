@@ -90,6 +90,7 @@ Moonpil is in beta.
 - **The address is the key.** There is no login, so anyone who has a board's address can open and edit it.
 - **Capacity is shared.** moonpil.com runs on a free plan with a daily limit. On a day when the limit runs out, the board tells you so.
 - **Boards have a size limit:** 25 MB in total, 100 images and 30 regions.
+- **Usage is counted as numbers only.** Moonpil counts how many boards were made each day, and how many of them an agent connected to, read and drew on. It keeps no board contents, addresses or visitor details.
 
 ## Roadmap
 
