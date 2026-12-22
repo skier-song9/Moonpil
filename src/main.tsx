@@ -16,6 +16,16 @@ if (location.pathname === LIBRARY_RETURN_PATH) location.replace(libraryReturnTar
 
 const boardRoute = location.pathname.match(/^\/b\/([a-z0-9]+)\/?$/);
 
+// 보드의 주소는 곧 열쇠이므로 검색에 실리면 안 된다. 서버도 같은 뜻의 헤더를 붙인다(public/_headers).
+// 탭의 이름은 첫 화면의 긴 제목 대신 짧게 둔다.
+if (boardRoute) {
+  document.title = "Moonpil";
+  const robots = document.createElement("meta");
+  robots.name = "robots";
+  robots.content = "noindex, nofollow";
+  document.head.append(robots);
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {boardRoute ? (

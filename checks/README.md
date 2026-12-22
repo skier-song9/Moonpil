@@ -7,6 +7,7 @@
 ```
 npm run typecheck
 node checks/browser-smoke.mjs
+node checks/site-meta.mjs
 node checks/browser-regions.mjs
 node checks/browser-panels.mjs
 node checks/browser-guide.mjs
@@ -41,6 +42,7 @@ MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-ser
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
 
 - `browser-smoke.mjs` 첫 화면에 등록 명령과 사용법이 있고 글이 겹치거나 상자 밖으로 나가지 않는지, 보드에 그린 것이 서버에 남고 새로고침해도 그대로인지 본다. 가져다 쓴 것들의 라이선스 글(`/third-party-licenses.txt`)이 내려오는지도 본다.
+- `site-meta.mjs` 첫 화면의 HTML에 제목, 설명, 링크 미리보기 태그가 있는지, `robots.txt`, `sitemap.xml`, `llms.txt`, 미리보기 이미지가 제 종류로 내려오는지 본다. 보드 주소의 응답과 보드 화면에 검색에서 빼는 표시(noindex)가 있는지도 본다.
 - `webkit-toolbar.swift` Safari의 엔진(WebKit)에서 숫자 단축키로 도구를 바꾸면 툴바 아이콘이 따라 칠해지는지 본다. Chrome에서는 나지 않는 Safari 버그를 막아 둔 것을 지킨다. macOS에서만 돈다. 실행 방법은 파일 맨 위에 있다.
 - `browser-regions.mjs` 영역을 만들고 이름을 바꾸면 영역별 이미지와 요소 목록이 서버에 올라오는지 본다.
 - `browser-panels.mjs` 위쪽의 "에이전트 연결", "# 영역", 저장 상태 패널이 그 밖을 누르면 닫히고, 패널 안을 누를 때는 닫히지 않는지 본다.

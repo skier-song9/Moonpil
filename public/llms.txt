@@ -1,0 +1,37 @@
+# Moonpil
+
+> Moonpil (문필) is a hand-drawing board you share with your AI agent. You sketch with a pen, the agent reads what you drew, and it draws back on the same board. It is a web app plus a remote MCP server, open source under AGPL-3.0.
+
+Moonpil is in beta. It has been checked with Claude Code. Other agents that support remote MCP servers over HTTP may work but have not been checked. The agent has to run on your own computer: moonpil.com blocks automated requests from cloud servers.
+
+## How it works
+
+- Open https://moonpil.com and press one button to get a board. There is no account.
+- Register the MCP server once: `claude mcp add --scope user --transport http moonpil https://moonpil.com/mcp`
+- On the board, press "Connect agent" and paste the sentence it shows into a new agent conversation, for example "Connect to Moonpil board K7M2-QX4P". The 8-character code links the conversation to the board, so the board can be on an iPad while the agent runs on a laptop.
+- Wrap part of the board in a region and refer to it by name in the conversation, for example `#1`. `#all` is the whole board.
+- What the agent draws appears on the board right away as normal shapes you can move and edit.
+
+## MCP tools
+
+- `connect_board`: link the conversation to a board with the code
+- `list_regions`: list the names of the regions on the board
+- `read_region`: get a region as an image and a list of elements
+- `drawing_guide`: layout, sizes and colors; read once before drawing
+- `draw_shapes`: draw shapes, arrows and text
+- `draw_diagram`: draw a diagram from Mermaid text (flowchart, sequence, class, state, ER)
+- `edit_elements`: change or remove elements on the board
+
+## Limits
+
+- A board is deleted 24 hours after it was last used. Save it to a file from the menu to keep it, and open the file later on a new board.
+- There is no login, so anyone who knows a board's address can open and edit it.
+- moonpil.com runs on a free plan with a shared daily quota. When it runs out, the board says so.
+- A board holds up to 25 MB, 100 images and 30 regions.
+
+## Links
+
+- [Source code and README (English)](https://github.com/skier-song9/Moonpil): setup, MCP tools, development
+- [README (한국어)](https://github.com/skier-song9/Moonpil/blob/main/README.ko.md)
+- [Report a problem](https://github.com/skier-song9/Moonpil/issues/new)
+- [Third-party licenses](https://moonpil.com/third-party-licenses.txt): Moonpil is built on Excalidraw (MIT) and is not affiliated with it

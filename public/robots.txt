@@ -1,0 +1,8 @@
+# 첫 화면은 누구나 읽어도 된다. 서버의 API와 에이전트용 주소(/mcp)는 읽을 글이 없다.
+# 보드(/b/...)는 여기서 막지 않고 응답 헤더로 검색에서 뺀다(_headers). 막아 두면 로봇이 그 헤더를 보지 못한다.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /mcp
+
+Sitemap: https://moonpil.com/sitemap.xml
