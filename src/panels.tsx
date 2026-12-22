@@ -309,11 +309,42 @@ export function FullBanner({ onClose }: { onClose(): void }) {
   );
 }
 
+const REPO = "https://github.com/skier-song9/Moonpil";
+
+/** 무료 한도가 다시 채워지는 때. 한도는 UTC 0시에 풀리므로, 다음 UTC 0시를 보는 사람의 시각으로 적는다. */
+function quotaResetTime(): string {
+  const next = new Date();
+  next.setUTCHours(24, 0, 0, 0);
+  return new Intl.DateTimeFormat(lang === "ko" ? "ko-KR" : "en-US", { hour: "numeric", minute: "2-digit" }).format(next);
+}
+
+/**
+ * 한도 안내 뒤에 붙이는 것: 언제 다시 되는지와, 기다리지 않고 할 수 있는 두 가지.
+ * 저장소에서 소식을 받거나, 자기 컴퓨터에서 돌린다(그러면 이 서비스의 한도를 쓰지 않는다).
+ * 쓰던 보드를 떠나지 않도록 새 탭으로 연다.
+ */
+export function QuotaNext() {
+  const selfHost = lang === "ko" ? `${REPO}/blob/main/README.ko.md#개발` : `${REPO}#development`;
+  return (
+    <span className="quota-next">
+      {t("quotaReset").replace("{time}", quotaResetTime())}{" "}
+      <a href={REPO} target="_blank" rel="noreferrer">
+        {t("quotaFollow")}
+      </a>
+      {" · "}
+      <a href={selfHost} target="_blank" rel="noreferrer">
+        {t("quotaSelfHost")}
+      </a>
+    </span>
+  );
+}
+
 /** 오늘의 무료 한도를 다 써서 서버가 저장하지 못할 때. 화면의 내용은 남아 있다. */
 export function QuotaBanner({ onClose }: { onClose(): void }) {
   return (
     <div className="expired-banner quota-banner" role="alert">
       {t("quotaExhausted")}
+      <QuotaNext />
       <button className="banner-close" onClick={onClose} aria-label={t("close")}>
         ×
       </button>

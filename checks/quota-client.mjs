@@ -13,6 +13,17 @@ const { check, finish } = checker();
 const CLOUDFLARE_429 = { status: 429, contentType: "text/plain", body: "error code: 1027" };
 const OUR_429 = { status: 429, contentType: "application/json", body: JSON.stringify({ error: "rate_limited" }) };
 const isBeta = (text) => /베타|beta/i.test(text ?? "");
+// 안내 뒤에 붙는 것: 다시 채워지는 시각과, 저장소로 가는 링크 둘(소식 받기, 내 컴퓨터에서 돌리기). 새 탭으로 연다.
+const nextSteps = (element) =>
+  element?.evaluate((node) => {
+    const links = [...node.querySelectorAll(".quota-next a")];
+    return (
+      /\d{1,2}:\d{2}/.test(node.querySelector(".quota-next")?.textContent ?? "") &&
+      links.length === 2 &&
+      links.every((link) => link.href.startsWith("https://github.com/skier-song9/Moonpil") && link.target === "_blank") &&
+      /개발|development/i.test(decodeURIComponent(links[1].href))
+    );
+  }) ?? false;
 
 await withBrowser(async (page, pageErrors) => {
   // 흉내 낼 응답. null이면 서버로 그대로 보낸다.
@@ -42,6 +53,7 @@ await withBrowser(async (page, pageErrors) => {
   await page.click("button.primary");
   const landing = await page.waitForSelector(".quota-message", { timeout: 5000 }).catch(() => null);
   check("한도를 다 썼으면 보드를 만들 때 베타 안내가 뜬다", isBeta(await landing?.evaluate((element) => element.textContent)));
+  check("첫 화면의 안내에 다시 채워지는 시각과 저장소 링크 둘이 있다", await nextSteps(landing));
 
   fake = (request) => (isCreate(request) ? OUR_429 : null);
   await page.goto(BASE, { waitUntil: "networkidle0" });
@@ -56,6 +68,7 @@ await withBrowser(async (page, pageErrors) => {
   await page.reload({ waitUntil: "domcontentloaded" });
   const notice = await page.waitForSelector(".quota-message", { timeout: 5000 }).catch(() => null);
   check("한도를 다 썼으면 보드를 열 때 베타 안내가 뜬다 (만료된 보드라고 하지 않는다)", isBeta(await notice?.evaluate((element) => element.textContent)));
+  check("보드를 열 때의 안내에도 시각과 링크 둘이 있다", await nextSteps(notice));
 
   // 3. 보드를 쓰는 중에 한도가 다 찼을 때: 연결이 끊기고, 다시 이으려 하면 429가 온다.
   fake = null;
@@ -68,6 +81,7 @@ await withBrowser(async (page, pageErrors) => {
   });
   const banner = await page.waitForSelector(".quota-banner", { timeout: 15000 }).catch(() => null);
   check("쓰는 중에 한도가 다 차면 보드 위에 베타 안내가 뜨고 화면은 그대로다", isBeta(await banner?.evaluate((element) => element.textContent)) && (await page.$(".excalidraw canvas.interactive")) !== null);
+  check("보드 위의 안내에도 시각과 링크 둘이 있다", await nextSteps(banner));
   await sleep(500);
   // 흉내 낸 429와 막은 웹소켓 때문에 브라우저가 남기는 네트워크 오류는 뺀다.
   const errors = unexpectedErrors(pageErrors, ["429", "ERR_CONNECTION_REFUSED", "WebSocket"]);

@@ -15,7 +15,7 @@ import { RegionSnapshots, ensureRegionNames, listRegions, type RegionInfo } from
 import { handleAgentRequest } from "./agentDraw";
 import { BoardFiles, openFile } from "./files";
 import { LIBRARY_RETURN_PATH, installDefaultLibraries, libraryAdapter, rememberBoard } from "./library";
-import { ConnectMenu, ExpiredBanner, FullBanner, QuotaBanner, RegionMenu, SyncBadge } from "./panels";
+import { ConnectMenu, ExpiredBanner, FullBanner, QuotaBanner, QuotaNext, RegionMenu, SyncBadge } from "./panels";
 import { StartGuide } from "./guide";
 import { isQuotaResponse } from "./quota";
 import { excalidrawLangCode, lang, switchLang, t, type Lang } from "./i18n";
@@ -177,7 +177,10 @@ export default function BoardPage({ code }: { code: string }) {
             : t("boardError");
     return (
       <main className="notice">
-        <p className={boardState === "quota" ? "quota-message" : undefined}>{message}</p>
+        <p className={boardState === "quota" ? "quota-message" : undefined}>
+          {message}
+          {boardState === "quota" && <QuotaNext />}
+        </p>
         {boardState !== "checking" && (
           <a className="button" href="/">
             {t("backHome")}
