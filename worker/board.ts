@@ -2,6 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
 import { json } from "./http";
 import { isQuotaError, simulateQuota } from "./quota";
+import { statsStub } from "./env";
+import type { StatsEvent } from "./stats";
 
 /** 보드에 저장하는 요소 하나. Excalidraw 요소를 그대로 담고, 병합에 쓰는 값만 꺼내 본다. */
 interface StoredElement {
@@ -110,6 +112,14 @@ const BOARD_TTL_MS = 24 * 60 * 60 * 1000;
 // 남은 시간이 만료 시간보다 짧아졌을 때만 이만큼 더 넉넉하게 늦춘다. 보드는 마지막 사용 뒤
 // 24시간에서 25시간 사이에 지워진다. 계속 쓰는 동안 한 시간에 두 행이다.
 const EXPIRY_SLACK_RATIO = 1 / 24;
+
+// 에이전트가 이 보드에서 한 일 (F18). 보드가 지워질 때 한 번, 숫자로만 보고한다.
+/** 도구 호출이 한 번 이상 있었다 */
+const AGENT_CONNECTED = 1;
+/** read_region으로 영역을 읽었다 */
+const AGENT_READ = 2;
+/** 그린 것이 화면에 나타났다 */
+const AGENT_DREW = 4;
 // 만료로 닫을 때 화면에 보내는 닫힘 코드. 화면은 이것을 보고 다시 연결하지 않는다.
 const CLOSE_EXPIRED = 4404;
 
@@ -251,6 +261,8 @@ export class Board extends DurableObject<Env> {
   private created: boolean | null = null;
   /** 저장해 둔 만료 시각. 처음 필요할 때 읽는다. */
   private expiresAt: number | null = null;
+  /** 에이전트가 한 일의 표시(AGENT_*). 처음 필요할 때 읽는다. */
+  private agentFlags: number | null = null;
   /** 저장소에 있는 요소의 사본. 처음 필요할 때 읽는다 (잠들었다 깨면 다시 읽는다). */
   private held: { elements: Map<string, HeldElement>; chunks: Map<number, HeldChunk> } | null = null;
   private readonly dirtyChunks = new Set<number>();
@@ -329,14 +341,16 @@ export class Board extends DurableObject<Env> {
   // ---- 다른 Worker 코드가 부르는 메서드 (HTTP로는 닿지 않는다) ------------------
 
   /** 보드를 만든다. POST /api/boards만 부른다. */
-  create(): void {
+  async create(): Promise<void> {
     this.ensureSchema();
+    const createdAt = Date.now();
     this.sql.exec(
       "INSERT OR IGNORE INTO meta (key, value) VALUES ('createdAt', ?)",
-      String(Date.now()),
+      String(createdAt),
     );
     this.created = true;
     this.touch();
+    await this.report(createdAt, { type: "created" });
   }
 
   isCreated(): boolean {
@@ -350,6 +364,7 @@ export class Board extends DurableObject<Env> {
     if (!this.exists()) return null;
     if (!this.agentCalls.take()) return RATE_LIMITED;
     this.touch();
+    this.mark(AGENT_CONNECTED);
     await this.requestSnapshot();
     return this.listRegions();
   }
@@ -360,6 +375,8 @@ export class Board extends DurableObject<Env> {
    */
   async regionRead(
     name: string,
+    /** 에이전트가 read_region으로 부른 것인가. 그린 뒤에 결과를 보여 주려고 읽는 것은 아니다. */
+    asTool = false,
   ): Promise<
     RegionRead | { notFound: true; regions: RegionSummary[] } | { empty: true; live: boolean } | RateLimited | null
   > {
@@ -369,6 +386,8 @@ export class Board extends DurableObject<Env> {
     const live = await this.requestSnapshot();
     const id = this.findRegionId(name);
     const region = id ? this.readRegion(id) : null;
+    // 빈 보드를 본 것도 읽은 것이다. 없는 영역을 찾은 것은 아니다.
+    if (asTool) this.mark(region || id === WHOLE_BOARD_ID ? AGENT_CONNECTED | AGENT_READ : AGENT_CONNECTED);
     // 보드에 아무것도 없으면 보드 전체의 이미지도 없다. 없는 영역과는 다르게 알려 준다.
     if (!region && id === WHOLE_BOARD_ID) return { empty: true, live };
     if (!region) return { notFound: true, regions: this.listRegions() };
@@ -426,6 +445,7 @@ export class Board extends DurableObject<Env> {
     if (!this.exists()) return null;
     if (!this.agentCalls.take()) return RATE_LIMITED;
     this.touch();
+    this.mark(AGENT_CONNECTED);
     await this.requestSnapshot();
     const regionId = this.findRegionId(name);
     // 빈 보드에는 보드 전체의 스냅샷이 없다. 그래도 그릴 수는 있어야 한다 (기준점은 캔버스의 (0, 0)).
@@ -699,6 +719,61 @@ export class Board extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) this.send(ws, { type: "expiry", expiresAt });
   }
 
+  // ---- 쓰임 세기 (F18) -----------------------------------------------------
+
+  private agent(): number {
+    if (this.agentFlags === null) {
+      const row = this.sql.exec("SELECT value FROM meta WHERE key = 'agent'").toArray()[0];
+      this.agentFlags = row ? Number(row.value) : 0;
+    }
+    return this.agentFlags;
+  }
+
+  /**
+   * 에이전트가 한 일을 적어 둔다. 이미 적힌 것은 다시 쓰지 않으므로 보드 하나에 많아야 세 번 쓴다.
+   * 세는 일이 도구 호출을 실패시키면 안 되므로, 쓰지 못해도(무료 한도 등) 그냥 넘어간다.
+   */
+  private mark(flags: number): void {
+    try {
+      const before = this.agent();
+      if ((before & flags) === flags) return;
+      this.sql.exec(
+        "INSERT INTO meta (key, value) VALUES ('agent', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        String(before | flags),
+      );
+      this.agentFlags = before | flags;
+    } catch (error) {
+      if (!isQuotaError(error)) console.error("Moonpil: 에이전트 표시를 적지 못함", error);
+    }
+  }
+
+  /** 숫자를 세는 객체에 알린다. 알리지 못해도 보드를 만들고 지우는 일은 그대로 한다. */
+  private async report(createdAt: number, event: StatsEvent): Promise<void> {
+    try {
+      await statsStub(this.env).record(createdAt, event);
+    } catch (error) {
+      if (!isQuotaError(error)) console.error("Moonpil: 쓰임을 세지 못함", error);
+    }
+  }
+
+  /** 지워지기 직전에, 이 보드가 어떻게 쓰였는지를 만들어진 날의 숫자에 더한다. */
+  private async reportOutcome(): Promise<void> {
+    let createdAt = Date.now();
+    let flags = 0;
+    try {
+      const row = this.sql.exec("SELECT value FROM meta WHERE key = 'createdAt'").toArray()[0];
+      if (row) createdAt = Number(row.value);
+      flags = this.agent();
+    } catch (error) {
+      console.error("Moonpil: 보드의 기록을 읽지 못함", error);
+    }
+    await this.report(createdAt, {
+      type: "expired",
+      connected: (flags & AGENT_CONNECTED) !== 0,
+      roundTrip: (flags & AGENT_READ) !== 0 && (flags & AGENT_DREW) !== 0,
+    });
+  }
+
   /** 만료 시각이 되면 보드를 지운다. 그 사이에 썼으면 다시 건다. */
   async alarm(): Promise<void> {
     if (!this.exists()) return;
@@ -714,11 +789,13 @@ export class Board extends DurableObject<Env> {
         // 이미 닫혔다.
       }
     }
+    await this.reportOutcome();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     // 메모리에 든 것도 버린다. 같은 코드로 다시 들어오면 없는 보드로 본다.
     this.created = null;
     this.expiresAt = null;
+    this.agentFlags = null;
     this.held = null;
     this.sizes = null;
     this.dirtyChunks.clear();
@@ -963,6 +1040,8 @@ export class Board extends DurableObject<Env> {
     } else if (message?.type === "draw-done" && Number.isSafeInteger(message.id)) {
       // 늦게 온 답이어도 지운다. 화면이 이미 그렸으므로 다시 보낼 필요가 없다.
       this.sql.exec("DELETE FROM pending_draws WHERE id = ?", message.id);
+      // 맡아 두었다가 나중에 그린 것도 여기로 온다. 화면에 나타난 것만 "그렸다"로 센다.
+      if (typeof message.error !== "string") this.mark(AGENT_DREW);
       this.drawWaiters.get(message.id)?.({
         created: message.created,
         changed: message.changed,

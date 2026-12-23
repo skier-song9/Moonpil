@@ -17,7 +17,9 @@
   "durable_objects": {
     "bindings": [
       { "name": "BOARD", "class_name": "Board" },
-      { "name": "PAIR", "class_name": "Pair" }
+      { "name": "PAIR", "class_name": "Pair" },
+      // 쓰임을 세는 숫자 (F18). 서비스 전체에 하나다.
+      { "name": "STATS", "class_name": "Stats" }
     ]
   },
   // 접속한 곳(IP)마다의 요청 한도 (F16). 한도는 Cloudflare 위치마다 따로 센다.
@@ -28,6 +30,7 @@
   ],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Board"] },
-    { "tag": "v2", "new_sqlite_classes": ["Pair"] }
+    { "tag": "v2", "new_sqlite_classes": ["Pair"] },
+    { "tag": "v3", "new_sqlite_classes": ["Stats"] }
   ]
 }

@@ -37,6 +37,13 @@ npx wrangler dev --port 8792 --persist-to .wrangler/state-quota --var QUOTA_TEST
 MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-server.mjs
 ```
 
+쓰임을 세는 숫자(F18)도 만료를 짧게 한 서버로 본다. 숫자를 읽는 비밀 값을 확인용으로 넣는다.
+
+```
+npx wrangler dev --port 8794 --persist-to .wrangler/state-stats --var BOARD_TTL_MS:20000 --var STATS_TOKEN:check-token
+MOONPIL_URL=http://127.0.0.1:8794 MOONPIL_STATS_TOKEN=check-token node checks/usage-counts.mjs
+```
+
 ## 무엇을 보나
 
 `browser-*.mjs`는 서버가 켜져 있어야 하고, 설치된 Chrome을 화면 없이 띄워서 쓴다.
@@ -52,6 +59,7 @@ MOONPIL_URL=http://127.0.0.1:8792 MOONPIL_QUOTA_FROM=$FROM node checks/quota-ser
 - `browser-erase-undo.mjs` 지운 것이 다른 화면에서도 지워지는지, 연결이 끊겼다 다시 붙은 뒤 되돌리면 지운 획과 글이 원래대로 돌아오는지 본다.
 - `quota-client.mjs` Worker 요청 한도를 다 썼을 때 Cloudflare가 돌려주는 429를 흉내 내어, 첫 화면, 보드 열기, 쓰는 중에 베타 안내가 뜨는지, 서버의 429(너무 잦은 요청)에는 뜨지 않는지 본다. 안내에 한도가 다시 채워지는 시각과 저장소로 가는 링크 둘이 있는지도 본다.
 - `quota-server.mjs` 보드 저장소 한도를 다 썼을 때 서버가 알리고, 화면에 베타 안내가 뜨고, 저장된 것은 여전히 읽히고, 에이전트가 같은 안내를 받는지 본다.
+- `usage-counts.mjs` 보드 셋(만들기만, 에이전트가 그리기만, 읽고 그리기)을 만들고 만료시킨 뒤, 쓰임을 세는 숫자가 만든 것 3, 만료 3, 연결 2, 왕복 1만큼 늘었는지 본다. 그리기만 한 보드가 왕복으로 세어지지 않는지, 살아 있는 보드가 결과에 들어가지 않는지, 비밀 값 없이는 숫자가 읽히지 않는지도 본다.
 - `browser-expiry.mjs` 화면에 만료 시각이 보이는지, 쓰지 않고 두면 보드가 서버에서 지워지고 열어 둔 화면이 알리는지, 지워지기 전에 내보낸 파일로 새 보드에서 되살릴 수 있는지 본다.
 - `server-limits.mjs` 보드의 크기 한도(보드 25 MB, 요소 10 MB, 이미지 100장, 영역 30개)와 요청 횟수 한도가 지켜지는지, 가득 차도 지우는 변경은 받는지, 가득 찼을 때 화면이 알리는지 본다. 같은 곳에서 보드를 1분에 20개 넘게 만들면 막히므로, 다른 확인을 막 돌렸다면 1분 쉬었다가 돌린다.
 - `browser-theme.mjs` 밝은 테마와 어두운 테마에서 화면에 Excalidraw의 보라·파랑이 남아 있지 않은지 본다.

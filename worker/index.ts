@@ -1,12 +1,13 @@
 import { Board } from "./board";
 import { Pair } from "./pair";
+import { Stats } from "./stats";
 import { BOARD_CODE_PATTERN, PAIR_TTL_MS, formatPairCode, newBoardCode, newPairCode } from "./codes";
-import { boardStub, pairStub, type Env } from "./env";
+import { boardStub, pairStub, statsStub, type Env } from "./env";
 import { json } from "./http";
 import { handleMcp } from "./mcp";
 import { isQuotaError, quotaResponse } from "./quota";
 
-export { Board, Pair };
+export { Board, Pair, Stats };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -59,6 +60,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     return boardStub(env, code).fetch(new Request(inner, request));
   }
 
+  if (path === "/api/stats") return readStats(request, env);
+
   if (path.startsWith("/api/")) {
     return json({ error: "not_found" }, 404);
   }
@@ -91,4 +94,24 @@ async function createPairCode(env: Env, boardCode: string): Promise<Response> {
     }
   }
   return json({ error: "pair_failed" }, 503);
+}
+
+/**
+ * 쓰임을 세는 숫자를 돌려준다 (F18). 서비스를 돌리는 사람만 읽는다.
+ * 비밀 값(STATS_TOKEN)이 없거나 틀리면, 이 주소가 있다는 것도 알리지 않고 없는 주소처럼 답한다.
+ */
+async function readStats(request: Request, env: Env): Promise<Response> {
+  const given = request.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+  if (request.method !== "GET" || !env.STATS_TOKEN || !given || !sameSecret(given, env.STATS_TOKEN)) {
+    return json({ error: "not_found" }, 404);
+  }
+  const days = Number(new URL(request.url).searchParams.get("days") ?? 30);
+  return json({ days: await statsStub(env).list(days) });
+}
+
+/** 걸린 시간으로 값을 짐작할 수 없게 견준다. */
+function sameSecret(given: string, expected: string): boolean {
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  return a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
 }
